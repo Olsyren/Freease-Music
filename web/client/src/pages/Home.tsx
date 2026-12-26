@@ -29,7 +29,7 @@ export default function Home() {
         <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
           <button className="icon-btn" aria-label="Freease Smart" onClick={() => set({ assistant: true, assistantWake: false })}><Mic size={22} /></button>
           <button className="icon-btn" aria-label="Pengaturan" onClick={() => nav('/settings')}><Gear size={22} /></button>
-          <button className="home-avatar" aria-label="Profil pembuat Freease" title="Kodok-Kejepit" onClick={() => nav('/profile')}><img src="/pp-96.webp" alt="" /></button>
+          <button className="home-avatar" aria-label="Profil pembuat Freease" title="Olsyren" onClick={() => nav('/profile')}><img src="/pp-96.webp" alt="" /></button>
         </div>
       </div>
 

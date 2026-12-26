@@ -115,7 +115,7 @@ fun VoicePackScreen() {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Kembali") }
-                Text("Suara Dev (Kodok-Kejepit)", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                Text("Suara Dev (Olsyren)", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = { importer.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }) {
                     Icon(Icons.Rounded.FileOpen, "Impor paket .zip")
                 }
@@ -130,7 +130,7 @@ fun VoicePackScreen() {
                     }.padding(horizontal = 14.dp, vertical = 10.dp),
             )
             Text(
-                "Asisten Freease menjawab dengan suara asli Kodok-Kejepit, bukan suara robot. Klip bisa ditimpa rekaman baru " +
+                "Asisten Freease menjawab dengan suara asli Olsyren, bukan suara robot. Klip bisa ditimpa rekaman baru " +
                     "(maks. 6 detik) atau paket .zip. Jawaban tanpa klip khusus memakai klip \"Siap / oke\"; teksnya tetap tampil di layar.",
                 style = MaterialTheme.typography.bodySmall, color = Freease.colors.muted,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),

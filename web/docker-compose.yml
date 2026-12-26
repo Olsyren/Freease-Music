@@ -19,7 +19,7 @@ services:
       NODE_OPTIONS: "--max-old-space-size=192"
       YTDLP_CONCURRENCY: "2"
     volumes:
-      # Suara Dev (Kodok-Kejepit): isi folder ./voice dengan greet.ogg, ack.ogg, dst.
+      # Suara Dev (Olsyren): isi folder ./voice dengan greet.ogg, ack.ogg, dst.
       - ./voice:/app/voice:ro
       # Cookies YouTube (opsional): taruh cookies.txt di folder ini lalu isi YT_COOKIES_FILE=/app/data/cookies.txt di .env
       - ./data:/app/data:ro

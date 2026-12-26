@@ -3,7 +3,7 @@
   "productName": "Freease",
   "version": "2.1.1",
   "description": "Freease untuk Windows, Linux, dan macOS: musik & video YouTube tanpa iklan",
-  "author": "Kodok-Kejepit",
+  "author": "Olsyren",
   "license": "MIT",
   "homepage": "https://freease.cloud",
   "main": "main.js",
@@ -49,7 +49,7 @@
         "deb"
       ],
       "category": "Audio",
-      "maintainer": "Kodok-Kejepit <kodok-kejepit@users.noreply.github.com>"
+      "maintainer": "Olsyren <290661165+Olsyren@users.noreply.github.com>"
     },
     "mac": {
       "target": [

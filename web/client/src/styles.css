@@ -557,7 +557,7 @@ input[type=range] { accent-color: var(--a); }
 .lyrics .line .tr { display: block; font-size: .6em; font-weight: 600; margin-top: 4px; color: rgba(255,255,255,.55); }
 .lyrics .line.on .tr { color: rgba(255,255,255,.8); }
 
-/* ------------------------------------------------------------------ profil pembuat (Kodok-Kejepit) */
+/* ------------------------------------------------------------------ profil pembuat (Olsyren) */
 .profile { --pf-a: #3b82f6; --pf-b: #22d3ee; --pf-deep: #0b1a33; max-width: 1080px; }
 .pf-hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 28px; padding: 32px 28px; border-radius: 22px;
   background: radial-gradient(120% 140% at 0% 0%, #1e4b8f 0%, #10284f 45%, var(--pf-deep) 100%); border: 1px solid rgba(96,165,250,.18); }

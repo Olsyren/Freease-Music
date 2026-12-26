@@ -62,7 +62,7 @@ export function Sidebar() {
       </div>
       <Link to="/profile" className="side-author" title="Profil pembuat Freease">
         <img src="/pp-96.webp" alt="" width={38} height={38} />
-        <div style={{ minWidth: 0 }}><b>Kodok-Kejepit</b><span>Pembuat Freease</span></div>
+        <div style={{ minWidth: 0 }}><b>Olsyren</b><span>Pembuat Freease</span></div>
       </Link>
     </aside>
   );

@@ -20,7 +20,7 @@ export function splitTitle(title, artist) {
   return { artist, title };
 }
 
-const UA = { 'User-Agent': 'Freease Web (https://github.com/Kodok-Kejepit/Freease-Music)' };
+const UA = { 'User-Agent': 'Freease Web (https://github.com/Olsyren/Freease-Music)' };
 const words = (s) => clean(s).replace(/\b(feat|ft|featuring|lirik|lyrics?|cover|versi|version|live)\b.*$/, '').split(' ').filter(Boolean);
 
 /** Berapa bagian kata-kata `a` ada di `b` (0..1). Judul satu kata dinilai lebih hati-hati. */

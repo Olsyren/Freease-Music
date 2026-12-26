@@ -450,14 +450,14 @@ fun SettingsScreen() {
         item {
             Item(
                 "Suara jawaban",
-                when (s.replyVoice) { "tts" -> "Suara HP (Google)"; "off" -> "Tanpa suara (teks saja)"; else -> "Suara Dev (Kodok-Kejepit)" },
+                when (s.replyVoice) { "tts" -> "Suara HP (Google)"; "off" -> "Tanpa suara (teks saja)"; else -> "Suara Dev (Olsyren)" },
                 onClick = { dialog = "replyvoice" },
             )
         }
         item {
             val clips by c.voicePack.clips.collectAsState()
             val dev = c.voicePack.builtIn.size
-            Item("Suara Dev (Kodok-Kejepit)", "$dev klip bawaan" + if (clips.isEmpty()) "" else " · ${clips.size} rekaman sendiri", onClick = {
+            Item("Suara Dev (Olsyren)", "$dev klip bawaan" + if (clips.isEmpty()) "" else " · ${clips.size} rekaman sendiri", onClick = {
                 actions.navigate(Routes.VOICE_PACK)
             })
         }
@@ -505,7 +505,7 @@ fun SettingsScreen() {
             )
         }
         item { Group("Tentang") }
-        item { Item("Freease ${BuildConfig.VERSION_NAME}", "Pemutar musik pribadi tanpa iklan • by Kodok-Kejepit") }
+        item { Item("Freease ${BuildConfig.VERSION_NAME}", "Pemutar musik pribadi tanpa iklan • by Olsyren") }
         item { Item("Sumber data", "YouTube & YouTube Music (NewPipeExtractor) • Lirik: LRCLIB") }
     }
 
@@ -539,7 +539,7 @@ fun SettingsScreen() {
         ) { if (it == 1) c.asr.delete() }
         "replyvoice" -> ChoiceDialog(
             "Suara jawaban asisten",
-            listOf("mine" to "Suara Dev (Kodok-Kejepit)", "tts" to "Suara HP (Google)", "off" to "Tanpa suara (teks saja)"),
+            listOf("mine" to "Suara Dev (Olsyren)", "tts" to "Suara HP (Google)", "off" to "Tanpa suara (teks saja)"),
             s.replyVoice, { dialog = null }, c.settings::setReplyVoice,
         )
         "autobackup" -> ChoiceDialog(

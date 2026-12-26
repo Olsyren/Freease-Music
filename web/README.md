@@ -53,7 +53,7 @@ tanpa sandbox.
 Butuh Node.js 20+ dan [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation).
 
 ```bash
-git clone https://github.com/Kodok-Kejepit/Freease-Music.git
+git clone https://github.com/Olsyren/Freease-Music.git
 cd Freease-Music/web/client && npm ci && npm run build
 cd ../server && npm ci && npm start          # buka http://localhost:8080
 ```
@@ -65,7 +65,7 @@ Kalau lagi ngubah tampilan, jalankan `npm run dev` di `server/` dan di `client/`
 VPS **1 vCPU / 1 GB RAM** (Ubuntu atau Debian) udah cukup buat dipakai sendiri atau bareng beberapa teman.
 
 ```bash
-git clone https://github.com/Kodok-Kejepit/Freease-Music.git
+git clone https://github.com/Olsyren/Freease-Music.git
 cd Freease-Music/web
 sudo bash install.sh                       # http://IP-VPS:8080
 sudo bash install.sh musik.domainmu.com    # https://musik.domainmu.com (arahkan DNS ke IP VPS dulu)

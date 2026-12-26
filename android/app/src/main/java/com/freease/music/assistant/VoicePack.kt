@@ -13,7 +13,7 @@ import java.io.IOException
 import java.util.zip.ZipInputStream
 
 /**
- * "Suara Dev (Kodok-Kejepit)": jawaban asisten memakai rekaman suara asli, bukan suara robot. Klip bawaan
+ * "Suara Dev (Olsyren)": jawaban asisten memakai rekaman suara asli, bukan suara robot. Klip bawaan
  * ada di `assets/voice_dev/<jenis>.ogg`; klip yang direkam/diimpor di aplikasi menimpa klip bawaan.
  * Jawaban yang tidak punya klip khusus memakai klip "oke"; teks lengkapnya tetap tampil di layar.
  */

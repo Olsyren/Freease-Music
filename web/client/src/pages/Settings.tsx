@@ -100,9 +100,9 @@ export default function Settings() {
       />
 
       <div className="set-group">Freease Smart</div>
-      <Row title="Suara jawaban" sub={s.replyVoice === 'dev' ? 'Suara Dev (Kodok-Kejepit)' : s.replyVoice === 'tts' ? 'Suara browser' : 'Tanpa suara'}>
+      <Row title="Suara jawaban" sub={s.replyVoice === 'dev' ? 'Suara Dev (Olsyren)' : s.replyVoice === 'tts' ? 'Suara browser' : 'Tanpa suara'}>
         <select className="field" style={{ width: 190 }} value={s.replyVoice} onChange={(e) => s.set({ replyVoice: e.target.value as 'dev' | 'tts' | 'off' })}>
-          <option value="dev">Suara Dev (Kodok-Kejepit)</option>
+          <option value="dev">Suara Dev (Olsyren)</option>
           <option value="tts">Suara browser</option>
           <option value="off">Tanpa suara</option>
         </select>
@@ -153,8 +153,8 @@ export default function Settings() {
         } catch (err) { toast((err as Error).message); }
       }} />
 
-      <Row title="Pembuat: Kodok-Kejepit" sub="Profil, proyek lain (JRG & Freease OSINT Tool), dan cara mendukung" onClick={() => nav('/profile')} />
-      <Row title="Tentang" sub="Freease Web 1.7.1 • pemutar musik pribadi tanpa iklan • by Kodok-Kejepit" />
+      <Row title="Pembuat: Olsyren" sub="Profil, proyek lain (JRG & Freease OSINT Tool), dan cara mendukung" onClick={() => nav('/profile')} />
+      <Row title="Tentang" sub="Freease Web 1.7.1 • pemutar musik pribadi tanpa iklan • by Olsyren" />
     </div>
   );
 }

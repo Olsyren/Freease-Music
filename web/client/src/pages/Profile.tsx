@@ -3,7 +3,7 @@ import {
 } from 'lucide-react';
 import { toast } from '../lib/toast';
 
-const GITHUB = 'https://github.com/Kodok-Kejepit';
+const GITHUB = 'https://github.com/Olsyren';
 
 interface Project {
   name: string;
@@ -59,7 +59,7 @@ const INTERESTS = [
   { t: 'Keamanan siber', d: 'Recon dan audit untuk membuat sistem lebih aman.' },
 ];
 
-/** Halaman profil pembuat Freease (Kodok-Kejepit) + ajakan mendukung proyek lainnya. */
+/** Halaman profil pembuat Freease (Olsyren) + ajakan mendukung proyek lainnya. */
 export default function Profile() {
   const share = async () => {
     const url = location.origin;
@@ -76,11 +76,11 @@ export default function Profile() {
           <path d="M0 70 C 60 20, 120 120, 180 70 S 300 20, 360 70 S 480 120, 540 70 S 600 40, 600 40" fill="none" stroke="currentColor" strokeWidth="2" />
           <path d="M0 85 C 70 45, 140 125, 210 85 S 350 45, 420 85 S 560 125, 600 70" fill="none" stroke="currentColor" strokeWidth="1.2" opacity=".6" />
         </svg>
-        <div className="pf-avatar"><img src="/pp.webp" alt="Foto profil Kodok-Kejepit" width={160} height={160} /></div>
+        <div className="pf-avatar"><img src="/pp.webp" alt="Foto profil Olsyren" width={160} height={160} /></div>
         <div className="pf-id">
           <span className="pf-badge">Pembuat Freease</span>
-          <h1>Kodok-Kejepit</h1>
-          <div className="pf-meta"><Github size={15} />@Kodok-Kejepit</div>
+          <h1>Olsyren</h1>
+          <div className="pf-meta"><Github size={15} />@Olsyren</div>
           <p className="pf-tagline">Suka membongkar cara kerja sesuatu — dari software sampai bisnis modern — lalu membangun versinya sendiri. Sebagian besar waktu luangnya habis untuk ngoding.</p>
           <div className="pf-meta"><MapPin size={15} />Bogor, Jawa Barat</div>
           <div className="pf-actions">
@@ -137,7 +137,7 @@ export default function Profile() {
         {INTERESTS.map((i) => <div key={i.t}><b>{i.t}</b><span className="sub">{i.d}</span></div>)}
       </div>
 
-      <div className="pf-foot sub">Freease Web · dibuat oleh Kodok-Kejepit di Bogor · <a href="https://github.com/Kodok-Kejepit" target="_blank" rel="noreferrer noopener">github.com/Kodok-Kejepit</a></div>
+      <div className="pf-foot sub">Freease Web · dibuat oleh Olsyren di Bogor · <a href="https://github.com/Olsyren" target="_blank" rel="noreferrer noopener">github.com/Olsyren</a></div>
     </div>
   );
 }

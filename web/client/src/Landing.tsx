@@ -28,7 +28,7 @@ export default function Landing() {
           <span className="go"><ArrowRight size={22} /></span>
         </Link>
       </div>
-      <Link to="/profile" className="foot"><img src="/pp-96.webp" alt="" />Dibuat oleh Kodok-Kejepit</Link>
+      <Link to="/profile" className="foot"><img src="/pp-96.webp" alt="" />Dibuat oleh Olsyren</Link>
     </div>
   );
 }

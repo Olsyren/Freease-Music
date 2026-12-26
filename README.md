@@ -4,11 +4,11 @@
 
 <br>
 
-[![Versi](https://img.shields.io/github/v/release/Kodok-Kejepit/Freease-Music?style=for-the-badge&label=Versi&color=5CC8F5)](https://github.com/Kodok-Kejepit/Freease-Music/releases/latest)
+[![Versi](https://img.shields.io/github/v/release/Olsyren/Freease-Music?style=for-the-badge&label=Versi&color=5CC8F5)](https://github.com/Olsyren/Freease-Music/releases/latest)
 ![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 ![Lisensi](https://img.shields.io/badge/Lisensi-MIT-8ED2F2?style=for-the-badge)
 
-[![Unduh APK](https://img.shields.io/badge/Unduh_APK-Android-0F2747?style=for-the-badge&logo=android&logoColor=3DDC84&labelColor=16345E)](https://github.com/Kodok-Kejepit/Freease-Music/releases/latest)
+[![Unduh APK](https://img.shields.io/badge/Unduh_APK-Android-0F2747?style=for-the-badge&logo=android&logoColor=3DDC84&labelColor=16345E)](https://github.com/Olsyren/Freease-Music/releases/latest)
 &nbsp;
 [![Freease Web](https://img.shields.io/badge/Versi_web-freease.cloud-0F2747?style=for-the-badge&logo=googlechrome&logoColor=8ED2F2&labelColor=16345E)](https://freease.cloud)
 
@@ -68,7 +68,7 @@ Daftar lengkapnya ada di [android/README.md](android/README.md).
 
 ## Unduh
 
-Ambil berkas `Freease-x.x.x.apk` terbaru di halaman [Releases](https://github.com/Kodok-Kejepit/Freease-Music/releases/latest),
+Ambil berkas `Freease-x.x.x.apk` terbaru di halaman [Releases](https://github.com/Olsyren/Freease-Music/releases/latest),
 buka di HP, lalu pasang. Kalau HP minta izin pasang dari sumber tidak dikenal, izinkan saja.
 
 Minimal Android 8.0. Versi baru bisa langsung dipasang di atas versi lama, koleksi kamu tetap aman.
@@ -104,7 +104,7 @@ Untuk sekarang versi web masih pakai kata sandi. Kalau mau coba, hubungi aku aja
 Butuh JDK 17 dan Android SDK 35.
 
 ```bash
-git clone https://github.com/Kodok-Kejepit/Freease-Music.git
+git clone https://github.com/Olsyren/Freease-Music.git
 cd Freease-Music/android
 ./gradlew assembleDebug
 ```
@@ -130,7 +130,7 @@ SponsorBlock, jadi mereka nggak tahu video apa yang kamu tonton.
 
 ## Bikin bareng
 
-Nemu bug atau punya ide fitur? Tulis aja di [Issues](https://github.com/Kodok-Kejepit/Freease-Music/issues).
+Nemu bug atau punya ide fitur? Tulis aja di [Issues](https://github.com/Olsyren/Freease-Music/issues).
 Pull request juga boleh banget. Sebelum kirim, jalankan dulu `./gradlew testDebugUnitTest` di folder `android`,
 atau `npm test` di `web/server` dan `web/client` kalau yang diubah versi web.
 
@@ -138,14 +138,14 @@ atau `npm test` di `web/server` dan `web/client` kalau yang diubah versi web.
 
 <table>
 <tr>
-<td width="110" valign="top"><img src="docs/kodok-kejepit.webp" width="96" alt="Kodok-Kejepit"></td>
+<td width="110" valign="top"><img src="docs/olsyren.webp" width="96" alt="Olsyren"></td>
 <td valign="top">
 
-Aku **[Kodok-Kejepit](https://github.com/Kodok-Kejepit)**, suka bongkar cara kerja sesuatu terus bikin versi sendiri.
+Aku **[Olsyren](https://github.com/Olsyren)**, suka bongkar cara kerja sesuatu terus bikin versi sendiri.
 Proyek lain yang juga lagi aku kerjain:
 
-- [JawaRustGo++](https://jrg-lang.org), bahasa pemrograman dengan pesan error berbahasa Indonesia, ditulis pakai Rust ([kode](https://github.com/Kodok-Kejepit/jrg))
-- [Freease OSINT Tool](https://github.com/Kodok-Kejepit/freease), tool recon dan audit keamanan berbasis terminal
+- [JawaRustGo++](https://jrg-lang.org), bahasa pemrograman dengan pesan error berbahasa Indonesia, ditulis pakai Rust ([kode](https://github.com/Olsyren/jrg))
+- [Freease OSINT Tool](https://github.com/Olsyren/freease), tool recon dan audit keamanan berbasis terminal
 
 Web Freease: [freease.cloud](https://freease.cloud).
 
@@ -170,4 +170,4 @@ Dirilis dengan lisensi [MIT](LICENSE).
 
 ## Lisensi
 
-[MIT](LICENSE) © 2026 Kodok-Kejepit.
+[MIT](LICENSE) © 2026 Olsyren.

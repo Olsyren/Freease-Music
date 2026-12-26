@@ -125,7 +125,7 @@ object VoiceParser {
         Page.CAR to "(mode (mobil|berkendara|nyetir|motor)|car mode)",
         Page.RECOGNIZE to "(kenali lagu|pengenal lagu|deteksi lagu|cari lagu (dari|lewat) suara|shazam)",
         Page.IMPORT to "(impor|import)( playlist| spotify| lagu)*",
-        Page.VOICE_PACK to "(suara (dev|developer|kodok)( kejepit)?|paket suara|kodok kejepit)",
+        Page.VOICE_PACK to "(suara (dev|developer|kodok)( kejepit)?|paket suara|kodok kejepit|(suara )?olsyren)",
         Page.QUEUE to "(antrean|antrian|queue|daftar putar( berikutnya)?|lagu (berikutnya|selanjutnya) apa saja)",
         Page.PLAYER to "(pemutar|player|now playing|lagu yang (sedang|lagi) (di ?putar|main))",
         // Freease Stream: anime, donghua, komik, dan jadwal rilisnya.

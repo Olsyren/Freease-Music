@@ -44,7 +44,7 @@ class LrcLib(private val client: OkHttpClient) : LrcSource {
 
     private fun entries(url: HttpUrl): List<LrcEntry> {
         val req = Request.Builder().url(url)
-            .header("User-Agent", "Freease/2.0 (https://github.com/Kodok-Kejepit/freease-music)")
+            .header("User-Agent", "Freease/2.0 (https://github.com/Olsyren/freease-music)")
             .build()
         var attempt = 0
         val body: String
