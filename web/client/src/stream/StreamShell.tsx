@@ -1,5 +1,6 @@
 // Kerangka Freease Stream: sidebar (laptop) dan navigasi bawah (HP) bergaya sama dengan Freease Musik.
 import { useEffect } from 'react';
+import { RowArrows } from '../components/RowArrows';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { BookOpen, CalendarDays, Home, Library, Search, Swords, Tv } from 'lucide-react';
 import { Switcher } from './Switcher';
@@ -124,6 +125,7 @@ export default function StreamShell() {
       {!immersive && <div className="bottom"><BottomNav /></div>}
       <MusicPill />
       <Toast />
+      <RowArrows />
       <ScrollTop />
     </div>
   );

@@ -24,6 +24,7 @@ async function load() {
   const s = currentSong();
   segs = [];
   forId = '';
+  skipped.clear();
   if (!s || isLocalFile(s.id) || !crypto?.subtle) return;
   const id = s.id;
   forId = id;
@@ -53,4 +54,5 @@ media.addEventListener('timeupdate', () => {
   }
 });
 
-usePlayer.subscribe((s, p) => { if (s.index !== p.index || s.queue !== p.queue) void load(); });
+media.addEventListener('ended', () => skipped.clear()); // diulang → bagian sponsor dilewati lagi
+usePlayer.subscribe((s, p) => { if (s.loadSeq !== p.loadSeq) void load(); });

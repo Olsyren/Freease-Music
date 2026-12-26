@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart3 } from 'lucide-react';
 import { art } from '../lib/api';
@@ -34,7 +34,8 @@ function Bars({ values, labels }: { values: number[]; labels: string[] }) {
 export default function Stats() {
   const [range, setRange] = useState(1);
   const r = RANGES[range];
-  const since = r.days > 0 ? Date.now() - r.days * 86400_000 : r.days === -1 ? new Date(new Date().getFullYear(), 0, 1).getTime() : 0;
+  // Dihitung sekali per rentang: Date.now() di tiap render membuat datanya dimuat ulang tanpa henti.
+  const since = useMemo(() => (r.days > 0 ? Date.now() - r.days * 86400_000 : r.days === -1 ? new Date(new Date().getFullYear(), 0, 1).getTime() : 0), [r.days]);
   const s = useLibrary(() => db.topStats(since), null, [since]);
   if (!s) return <div className="page" />;
   const perHour = Array(24).fill(0);
@@ -90,7 +91,7 @@ export default function Stats() {
 
           <div className="h2">Lagu teratas <button className="more" onClick={() => play(s.songs.slice(0, 50).map((x) => x.song), 0, 'Lagu teratas kamu')}>Putar semua</button></div>
           {s.songs.slice(0, 10).map((x, i) => (
-            <div key={x.song.id} className="rank" style={{ cursor: 'pointer' }} onClick={() => play(s.songs.slice(0, 50).map((y) => y.song), i, 'Lagu teratas kamu')}>
+            <div key={x.song.id} className="rank" style={{ cursor: 'pointer' }} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && (e.currentTarget as HTMLElement).click()} onClick={() => play(s.songs.slice(0, 50).map((y) => y.song), i, 'Lagu teratas kamu')}>
               <div className="n">{i + 1}</div>
               <Artwork src={art(x.song)} style={{ width: 52, height: 52, borderRadius: 6 }} />
               <div style={{ minWidth: 0 }}><div className="title ellipsis">{x.song.title}</div><div className="sub ellipsis">{x.song.artist} • {x.plays}× • {Math.round(x.ms / 60000)} mnt</div></div>

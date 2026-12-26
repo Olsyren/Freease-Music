@@ -17,6 +17,7 @@ export default function Home() {
   const lists = useLibrary(db.playlists, []);
   const top = useLibrary(() => db.topStats(Date.now() - 30 * 86400_000), null);
   const trending = useFetch((s) => api.searchSongs('lagu indonesia terpopuler minggu ini', false, s), []);
+  const { ok: okSong } = useLibrary(async () => ({ ok: await db.skipFilter() }), { ok: (_: string) => true });
   const topArtists = (top?.artists ?? []).slice(0, 3);
   const nav = useNavigate();
   const set = useUi((s) => s.set);
@@ -78,7 +79,7 @@ export default function Home() {
       <div className="h2">Lagi populer</div>
       <div className="shelf">
         {trending.loading && !trending.data && Array.from({ length: 6 }, (_, i) => <div key={i}><div className="skeleton" style={{ aspectRatio: '1', marginBottom: 10 }} /><div className="skeleton" style={{ height: 12 }} /></div>)}
-        {(trending.data ?? []).slice(0, 20).map((s, i, all) => <Card key={s.id} image={art(s, true)} title={s.title} sub={s.artist} onClick={() => play(all, i, 'Lagi populer')} onPlay={() => play(all, i, 'Lagi populer')} />)}
+        {(trending.data ?? []).filter((s) => okSong(s.id)).slice(0, 20).map((s, i, all) => <Card key={s.id} image={art(s, true)} title={s.title} sub={s.artist} onClick={() => play(all, i, 'Lagi populer')} onPlay={() => play(all, i, 'Lagi populer')} />)}
       </div>
 
       <div className="h2">Jelajahi</div>
@@ -94,7 +95,8 @@ export default function Home() {
 /** "Mix <artis>": lagu-lagu mirip artis yang sering kamu dengar. */
 function ArtistMix({ artist }: { artist: string }) {
   const r = useFetch((s) => api.searchSongs(`${artist} lagu terbaik`, false, s), [artist]);
-  const songs = r.data ?? [];
+  const { ok: okSong } = useLibrary(async () => ({ ok: await db.skipFilter() }), { ok: (_: string) => true });
+  const songs = (r.data ?? []).filter((s) => okSong(s.id));
   if (!songs.length) return null;
   return (
     <>
@@ -122,9 +124,9 @@ function ContinueWatching() {
       <div className="h2">Lanjutkan menonton</div>
       <div className="shelf wide">
         {list.map((x, i) => (
-          <div key={x.song.id} className="resume-card" role="button" tabIndex={0} onClick={() => start(i)} onKeyDown={(e) => e.key === 'Enter' && start(i)}>
+          <div key={x.song.id} className="resume-card" role="button" tabIndex={0} onClick={() => start(i)} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && start(i)}>
             <div className="vthumb">
-              <img src={`https://i.ytimg.com/vi/${x.song.id}/mqdefault.jpg`} alt="" loading="lazy" />
+              <img src={`https://i.ytimg.com/vi/${x.song.id}/mqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" />
               <span className="vbadge">{fmtTime(x.d - x.t)} lagi</span>
               <div className="resume-bar"><div style={{ width: `${Math.min(100, (x.t / x.d) * 100)}%` }} /></div>
               <button className="card-remove" aria-label={`Hapus ${x.song.title} dari lanjutkan menonton`} onClick={(e) => { e.stopPropagation(); forgetResume(x.song.id); }}><X size={14} /></button>

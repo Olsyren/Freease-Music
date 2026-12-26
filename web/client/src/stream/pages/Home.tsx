@@ -89,14 +89,19 @@ export default function StreamHome() {
         </div>
       </div>
 
-      {anime.error && !h ? <Failed error={anime.error} retry={anime.retry} /> : h ? <Hero items={h.featured.length ? h.featured : h.trending.slice(0, 6)} /> : <div className="skeleton" style={{ height: 320, borderRadius: 20 }} />}
+      {anime.error && !h ? <Failed error={anime.error} retry={anime.retry} /> : h ? <Hero items={h.featured.length ? h.featured : h.trending.length ? h.trending.slice(0, 6) : (h.op?.popular ?? []).slice(0, 6)} /> : <div className="skeleton" style={{ height: 320, borderRadius: 20 }} />}
 
       <Continue />
 
-      <Shelf title="Episode terbaru" more="/stream/anime?order=latest" wide>
+      {(!h || h.latest.length > 0) && <Shelf title="Episode terbaru" more="/stream/anime?order=latest" wide>
         {h ? h.latest.map((e) => <EpisodeCard key={e.episodeId} to={routes.watch(e.episodeId)} image={e.cover} title={e.title} ep={`Episode ${e.episode}`} badge={ago(e.at)} />) : null}
-      </Shelf>
+      </Shelf>}
       {!h && !anime.error && <ShelfSkeleton wide />}
+      {(h?.op?.latest.length ?? 0) > 0 && (
+        <Shelf title="Baru rilis di Oploverz" more="/stream/anime?src=op&order=latest">
+          {h!.op!.latest.map((e) => <PosterCard key={e.episodeId} to={routes.watch(e.episodeId)} image={e.cover} title={e.title} sub={ago(e.at)} badge={`Ep ${e.episode}`} />)}
+        </Shelf>
+      )}
       {(h?.od?.latest.length ?? 0) > 0 && (
         <Shelf title="Rilis terbaru Otakudesu" more="/stream/anime?src=od">
           {h!.od!.latest.map((a) => <PosterCard key={a.id} to={routes.anime(a.id) + '?ep=' + encodeURIComponent(a.episode)} image={a.cover} title={a.title} sub={[a.day, a.date].filter(Boolean).join(' • ')} badge={`Ep ${a.episode}`} />)}
@@ -105,8 +110,9 @@ export default function StreamHome() {
 
       {h && (
         <>
-          <Shelf title="Lagi rame hari ini" more="/stream/anime">{h.trending.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} badge={a.type} />)}</Shelf>
-          <Shelf title="Populer minggu ini" more="/stream/anime">{h.weekly.map((a, i) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} badge={`#${i + 1}`} />)}</Shelf>
+          {h.trending.length > 0 && <Shelf title="Lagi rame hari ini" more="/stream/anime">{h.trending.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} badge={a.type} />)}</Shelf>}
+          {h.weekly.length > 0 && <Shelf title="Populer minggu ini" more="/stream/anime">{h.weekly.map((a, i) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} badge={`#${i + 1}`} />)}</Shelf>}
+          {(h.op?.popular.length ?? 0) > 0 && <Shelf title="Favorit di Oploverz" more="/stream/anime?src=op">{h.op!.popular.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} badge={a.type} />)}</Shelf>}
         </>
       )}
 
@@ -127,10 +133,10 @@ export default function StreamHome() {
 
       {h && (
         <>
-          <Shelf title="Sedang tayang" more="/stream/anime?status=ongoing">{h.ongoing.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} badge={a.type} />)}</Shelf>
-          <Shelf title="Film anime" more="/stream/anime?type=movie">{h.movies.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} badge="Movie" />)}</Shelf>
-          <Shelf title="Populer sepanjang masa" more="/stream/anime">{h.allTime.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} badgeR={a.rating ? `Skor ${a.rating}` : null} />)}</Shelf>
-          <Shelf title="Sudah tamat" more="/stream/anime?status=completed">{h.completed.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} />)}</Shelf>
+          {h.ongoing.length > 0 && <Shelf title="Sedang tayang" more="/stream/anime?status=ongoing">{h.ongoing.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} badge={a.type} />)}</Shelf>}
+          {h.movies.length > 0 && <Shelf title="Film anime" more="/stream/anime?type=movie">{h.movies.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} badge="Movie" />)}</Shelf>}
+          {h.allTime.length > 0 && <Shelf title="Populer sepanjang masa" more="/stream/anime">{h.allTime.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} badgeR={a.rating ? `Skor ${a.rating}` : null} />)}</Shelf>}
+          {h.completed.length > 0 && <Shelf title="Sudah tamat" more="/stream/anime?status=completed">{h.completed.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} />)}</Shelf>}
           {(h.od?.completed.length ?? 0) > 0 && <Shelf title="Baru tamat di Otakudesu" more="/stream/anime?src=od&status=completed">{h.od!.completed.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={`${a.episode} episode`} badgeR={a.rating ? `Skor ${a.rating}` : null} />)}</Shelf>}
         </>
       )}

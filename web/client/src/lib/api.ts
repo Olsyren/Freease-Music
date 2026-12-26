@@ -64,7 +64,7 @@ export const api = {
     if (!r.ok) throw new ApiError((await r.json().catch(() => ({}))).error || 'Terjemahan gagal', r.status);
     return (await r.json()).lines;
   },
-  playable: (id: string) => get<{ ok: boolean; blocked?: boolean; error?: string }>(`/api/playable/${q(id)}`),
+  playable: (id: string) => get<{ ok: boolean; blocked?: boolean; busy?: boolean; gone?: boolean; retryAfter?: number; error?: string }>(`/api/playable/${q(id)}`),
   status: () => get<{ ytdlp: boolean | null; cookies: boolean; potProvider: boolean; cached: number; engine: string | null; memoryMb: number }>('/api/status'),
   diagnose: () => get<{ ok: boolean; engine: string | null; ms: number; blocked: boolean; message: string }>('/api/diagnose'),
   streamUrl: (id: string, low = false) => {
@@ -81,6 +81,12 @@ export function art(s: { id: string; thumbnail?: string | null }, big = false): 
   if (t && /googleusercontent|ggpht/.test(t)) return t.replace(/=w\d+-h\d+.*$|=s\d+.*$/, big ? '=w800-h800-l90-rj' : '=w226-h226-l90-rj');
   if (!s.id.startsWith('file:') && /^[A-Za-z0-9_-]{11}$/.test(s.id)) return `https://i.ytimg.com/vi/${s.id}/${big ? 'hq720' : 'mqdefault'}.jpg`;
   return t;
+}
+
+/** Ukuran cadangan sebuah sampul; null kalau tidak ada yang lebih kecil. */
+export function smaller(src: string): string | null {
+  const s = src.replace(/\/(hq720|maxresdefault|sddefault)\.jpg/, '/hqdefault.jpg').replace(/=w\d+-h\d+[^/]*$/, '=w226-h226-l90-rj');
+  return s === src ? null : s;
 }
 
 export function fmtTime(sec: number): string {

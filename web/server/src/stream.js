@@ -2,27 +2,52 @@
 // yang memintanya, jadi browser tidak bisa memakainya langsung — server yang mengunduh & meneruskan.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { Readable } from 'node:stream';
+import { once } from 'node:events';
 import { yt } from './youtube.js';
 
 const cache = new Map(); // id → { audio: Format[], video: Format[], expires }
-const failures = new Map(); // id → waktu gagal terakhir (jangan dicoba ulang terus-menerus)
+const failures = new Map(); // id → { until, err }: kegagalan diingat sebentar, jangan dicoba ulang terus-menerus
 let ytdlpOk = null;
 let lastEngine = null; // 'yt-dlp' | 'youtubei' — mesin yang terakhir berhasil
 
 // VPS kecil (1 GB): batasi proses yt-dlp yang berjalan bersamaan (masing-masing ±100 MB RAM).
 const MAX_JOBS = Math.max(1, Number(process.env.YTDLP_CONCURRENCY || 2));
+/** Antrean berbatas: web terbuka untuk umum, jadi lebih baik menjawab "sibuk" daripada menumpuk tanpa ujung. */
+const MAX_WAITING = 24;
 let running = 0;
 const waiting = [];
 async function withSlot(fn) {
-  if (running >= MAX_JOBS) await new Promise((r) => waiting.push(r));
-  running++;
+  if (running >= MAX_JOBS) {
+    if (waiting.length >= MAX_WAITING) throw Object.assign(new Error('Server sedang ramai, coba lagi sebentar'), { busy: true, status: 503, retryAfter: 10 });
+    await new Promise((r) => waiting.push(r));
+  } else running++;
   try {
     return await fn();
   } finally {
-    running--;
-    waiting.shift()?.();
+    // Tempatnya diserahkan langsung ke yang menunggu, supaya pendatang baru tidak bisa menyela.
+    const nextJob = waiting.shift();
+    if (nextJob) nextJob(); else running--;
   }
+}
+
+/**
+ * Pemutus sementara: YouTube kadang membatasi IP server ("Sign in to confirm you're not a bot"). Terus
+ * meminta justru memperpanjangnya, jadi sesudah dua lagu berbeda ditolak semua permintaan baru ditahan dulu,
+ * makin lama makin panjang. Lagu yang alamatnya masih tersimpan tetap diputar.
+ */
+const BLOCK_STEPS = [20, 45, 90, 180, 300];
+const block = { ids: new Set(), step: -1, until: 0 };
+function noteBlocked(id) {
+  block.ids.add(id);
+  if (block.ids.size < 2 && block.step < 0) return;
+  block.step = Math.min(block.step + 1, BLOCK_STEPS.length - 1);
+  block.until = Date.now() + BLOCK_STEPS[block.step] * 1000;
+  console.error(`YouTube membatasi server: permintaan baru ditahan ${BLOCK_STEPS[block.step]} detik`);
+}
+function noteOk() { block.ids.clear(); block.step = -1; block.until = 0; }
+const blockedFor = () => Math.max(0, Math.ceil((block.until - Date.now()) / 1000));
+function blockedError(sec) {
+  return Object.assign(new Error('YouTube sedang membatasi server ini untuk sementara'), { blocked: true, status: 503, retryAfter: Math.max(3, sec) });
 }
 /** Permintaan untuk lagu yang sama sedang diproses → tunggu hasil yang sama, jangan jalankan ulang. */
 const inflight = new Map();
@@ -35,6 +60,8 @@ const POT_URL = process.env.POT_PROVIDER_URL || ''; // mis. http://bgutil:4416
 export function _setResolverForTest(fn) {
   testResolver = fn;
   cache.clear();
+  failures.clear();
+  noteOk();
 }
 let testResolver = null;
 
@@ -47,11 +74,25 @@ export function streamStatus() {
     engine: lastEngine,
     cached: cache.size,
     jobs: running,
+    waiting: waiting.length,
+    blockedForSec: blockedFor(),
     memoryMb: Math.round(process.memoryUsage().rss / 1048576),
   };
 }
 
-function runYtdlp(id) {
+/**
+ * Dua jalan yt-dlp. Yang cepat (satu klien, ±2 dtk) dicoba dulu; kalau ditolak, jalan lengkap (±6 dtk) yang
+ * memakai pemecah tantangan resmi yt-dlp dan PO Token.
+ */
+const FAST_CLIENT = process.env.YTDLP_FAST_CLIENT ?? 'visionos';
+async function ytdlp(id) {
+  if (FAST_CLIENT) {
+    try { return await runYtdlp(id, FAST_CLIENT); } catch (e) { if (e.code === 'ENOENT' || failureKind(e.message) === 'gone') throw e; }
+  }
+  return runYtdlp(id);
+}
+
+function runYtdlp(id, client = '') {
   return new Promise((resolve, reject) => {
     const args = [
       '-f', 'bestaudio[acodec=opus]/bestaudio[ext=m4a]/bestaudio',
@@ -60,11 +101,12 @@ function runYtdlp(id) {
     ];
     if (COOKIES && existsSync(COOKIES)) args.push('--cookies', COOKIES);
     if (POT_URL) args.push('--extractor-args', `youtubepot-bgutilhttp:base_url=${POT_URL}`);
+    if (client) args.push('--extractor-args', `youtube:player_client=${client}`);
     args.push(`https://www.youtube.com/watch?v=${id}`);
     const p = spawn(YTDLP, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
-    const timer = setTimeout(() => p.kill('SIGKILL'), 45_000);
+    const timer = setTimeout(() => p.kill('SIGKILL'), client ? 15_000 : 45_000);
     p.stdout.on('data', (d) => (out += d));
     p.stderr.on('data', (d) => (err += d));
     p.on('error', (e) => { clearTimeout(timer); ytdlpOk = false; reject(e); });
@@ -201,19 +243,38 @@ async function viaYoutubei(id) {
   throw last || new Error('Stream tidak tersedia');
 }
 
-/** URL audio terbaik untuk [id] (di-cache ±4 jam; URL YouTube berlaku ±6 jam). */
-export async function resolve(id, fresh = false) {
+/**
+ * URL audio & video untuk [id] (di-cache ±4 jam; URL YouTube berlaku ±6 jam). `fresh` = ambil ulang;
+ * `stale` = entri yang ditolak YouTube: kalau permintaan lain sudah menggantinya, pakai yang baru itu.
+ */
+export async function resolve(id, fresh = false, stale = null) {
   const c = cache.get(id);
-  if (!fresh && c && c.expires > Date.now()) return c;
-  if (!fresh && inflight.has(id)) return inflight.get(id);
+  if (c && c.expires > Date.now() && (!fresh || (stale && c !== stale))) return c;
+  if (inflight.has(id)) return inflight.get(id);
+  const f = failures.get(id);
+  if (!fresh && f && f.until > Date.now()) throw f.err;
+  const held = blockedFor();
+  if (!fresh && held) throw blockedError(held);
   const p = resolveNow(id).finally(() => inflight.delete(id));
   inflight.set(id, p);
   return p;
 }
 
+/**
+ * Jenis kegagalan: 'gone' (video dihapus/privat/dibatasi umur, tidak akan berhasil), 'blocked' (YouTube
+ * membatasi server ini), atau 'error' (gangguan sesaat).
+ */
+export function failureKind(msg) {
+  if (/confirm your age|age.restricted|inappropriate for some users/i.test(msg)) return 'gone';
+  if (/not a bot|try again later|rate.limit|too many requests|HTTP Error 429|please sign in|LOGIN_REQUIRED/i.test(msg)) return 'blocked';
+  if (/video unavailable|private video|has been removed|no longer available|not available|is unavailable|terminated|members.only|copyright/i.test(msg)) return 'gone';
+  return 'error';
+}
+const REMEMBER_MS = { gone: 3600_000, blocked: 15_000, error: 15_000 };
+
 async function resolveNow(id) {
   const errors = [];
-  const engines = testResolver ? [['test', testResolver]] : [['yt-dlp', (x) => withSlot(() => runYtdlp(x))], ['youtubei', viaYoutubei]];
+  const engines = testResolver ? [['test', testResolver]] : [['yt-dlp', (x) => withSlot(() => ytdlp(x))], ['youtubei', viaYoutubei]];
   for (const [name, fn] of engines) {
     try {
       let r = await fn(id);
@@ -229,56 +290,129 @@ async function resolveNow(id) {
         while (cache.size > 300) cache.delete(cache.keys().next().value);
       }
       failures.delete(id);
+      noteOk();
       return entry;
     } catch (e) {
+      if (e.busy) throw e; // server ramai: bukan salah lagunya, jangan diingat sebagai kegagalan
       errors.push(e.message);
     }
   }
-  failures.set(id, Date.now());
-  if (failures.size > 500) failures.delete(failures.keys().next().value);
   const err = new Error(errors.join(' | '));
-  err.blocked = errors.some((m) => /not a bot|Sign in|confirm|Streaming data not available|LOGIN_REQUIRED|unavailable/i.test(m));
+  // Mesin utama (yt-dlp) didahulukan: pesan cadangannya sering umum ("Streaming data not available").
+  const kind = failureKind(errors[0] || '');
+  err.blocked = kind === 'blocked';
+  err.kind = kind;
+  if (kind === 'gone') err.status = 404;
+  if (kind === 'blocked') { noteBlocked(id); err.retryAfter = Math.max(15, blockedFor()); }
+  failures.set(id, { until: Date.now() + REMEMBER_MS[kind], err });
+  if (failures.size > 500) failures.delete(failures.keys().next().value);
   throw err;
 }
 
-const PASS_HEADERS = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'last-modified', 'etag'];
+/** Ukuran satu potongan dari YouTube. Permintaan besar sekaligus diperlambat/diputus YouTube di tengah jalan. */
+const CHUNK = 2 * 1024 * 1024;
+const STALL_MS = 15_000;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** "bytes=a-b" → { start, end } (end null = sampai habis). Bentuk lain (akhiran, banyak rentang) → seluruh isi. */
+export function parseRange(h) {
+  const m = /^bytes=(\d+)-(\d*)$/.exec(h || '');
+  if (!m) return null;
+  const start = Number(m[1]), end = m[2] ? Number(m[2]) : null;
+  return end !== null && end < start ? null : { start, end };
+}
 
 /**
- * Teruskan audio/video [id] ke [res], mendukung Range (seek) dan mencoba ulang sekali bila URL kedaluwarsa.
- * `want` = { kind: 'audio', quality } atau { kind: 'video', height, codecs }.
+ * Teruskan audio/video [id] ke [res], mendukung Range (seek). Isinya diambil per potongan; kalau YouTube
+ * memutus di tengah atau alamatnya kedaluwarsa, pengambilan dilanjutkan dari byte terakhir, jadi pendengar
+ * tidak merasakan putusnya. `want` = { kind: 'audio', quality } atau { kind: 'video', height, codecs }.
  */
 export async function proxy(id, req, res, want = { kind: 'audio' }) {
-  let attempt = 0;
-  while (attempt < 2) {
-    const all = await resolve(id, attempt > 0);
+  let gone = false;
+  let ac;
+  res.on('close', () => { gone = true; ac?.abort(); });
+  const range = parseRange(req.headers.range);
+  let pos = range?.start ?? 0;
+  let last = range?.end ?? null; // byte terakhir yang diminta; diketahui pasti sesudah jawaban pertama
+  let total = null, stale = null, all = null, started = false, fails = 0;
+
+  while (!gone) {
+    if (!all || stale) all = await resolve(id, !!stale, stale);
+    if (gone) return;
     const entry = want.kind === 'video' ? pickVideo(all, want.height, want.codecs) : pickAudio(all, want.quality, want.m4a);
-    if (!entry) return res.status(404).json({ error: 'Video tidak tersedia untuk lagu ini' });
-    const headers = { ...entry.headers };
-    if (req.headers.range) headers.Range = req.headers.range;
-    const ac = new AbortController();
-    req.on('close', () => ac.abort());
-    let up;
+    if (!entry) { if (started) res.destroy(); else res.status(404).json({ error: 'Video tidak tersedia untuk lagu ini', kind: 'gone' }); return; }
+
+    const from = pos;
+    const to = Math.min(pos + CHUNK - 1, last ?? Infinity);
+    ac = new AbortController();
+    // Tenggat diam: dipasang ulang tiap data datang, dan dilepas selagi menunggu pendengar (lagu dijeda).
+    let quiet = setTimeout(() => ac.abort(), STALL_MS);
+    let up = null, problem = null;
     try {
-      up = await fetch(entry.url, { headers, signal: ac.signal });
+      up = await fetch(entry.url, { headers: { ...entry.headers, Range: `bytes=${from}-${to}` }, signal: ac.signal });
+      if (up.status === 403 || up.status === 410) {
+        if (cache.get(id) === all) cache.delete(id);
+        up.body?.cancel().catch(() => {});
+        problem = Object.assign(new Error(`YouTube menolak alamat lagu (HTTP ${up.status})`), { expired: true });
+      } else if (!up.ok) {
+        // Kegagalan jangan disimpan browser: lagunya bisa langsung dicoba lagi.
+        up.body?.cancel().catch(() => {});
+        if (!started && up.status < 500) {
+          res.status(up.status).setHeader('cache-control', 'no-store');
+          const cr = up.headers.get('content-range');
+          if (cr) res.setHeader('content-range', cr);
+          return void res.end();
+        }
+        problem = Object.assign(new Error(`YouTube menjawab HTTP ${up.status}`), { upstream: up.status });
+      } else {
+        const cr = /bytes (\d+)-(\d+)\/(\d+)/.exec(up.headers.get('content-range') || '');
+        const whole = up.status !== 206; // sumber mengabaikan Range: isinya dikirim utuh dari awal
+        const size = cr ? Number(cr[3]) : Number(up.headers.get('content-length')) || null;
+        if (started && total !== null && size !== total) { up.body?.cancel().catch(() => {}); return void res.destroy(); } // berkasnya sudah lain
+        if (!started) {
+          total = size;
+          if (total !== null) last = Math.min(last ?? total - 1, total - 1);
+          started = true;
+          res.status(range && total !== null ? 206 : 200);
+          const type = up.headers.get('content-type');
+          res.setHeader('content-type', !type || type === 'application/octet-stream' ? entry.mime : type);
+          if (total !== null) {
+            res.setHeader('accept-ranges', 'bytes');
+            res.setHeader('content-length', String(last - pos + 1));
+            res.setHeader('etag', `"${id}-${total}"`);
+            if (range) res.setHeader('content-range', `bytes ${pos}-${last}/${total}`);
+          }
+          res.setHeader('cache-control', 'private, max-age=3600');
+          if (req.method === 'HEAD') { up.body?.cancel().catch(() => {}); return void res.end(); }
+        }
+        let skip = whole ? pos : 0;
+        for await (let part of up.body ?? []) {
+          clearTimeout(quiet);
+          if (skip) { const n = Math.min(skip, part.length); skip -= n; part = part.subarray(n); if (!part.length) { quiet = setTimeout(() => ac.abort(), STALL_MS); continue; } }
+          if (last !== null && pos + part.length > last + 1) part = part.subarray(0, last + 1 - pos);
+          pos += part.length;
+          if (!res.write(part)) await Promise.race([once(res, 'drain').catch(() => {}), once(res, 'close').catch(() => {})]);
+          if (gone) return;
+          if (last !== null && pos > last) break;
+          quiet = setTimeout(() => ac.abort(), STALL_MS);
+        }
+        if (total === null || pos > last) return void res.end();
+      }
     } catch (e) {
-      if (ac.signal.aborted) return;
-      throw e;
+      if (gone) return;
+      problem = e;
+    } finally {
+      clearTimeout(quiet);
+      if (up?.body && !up.bodyUsed) up.body.cancel().catch(() => {});
     }
-    if ((up.status === 403 || up.status === 410) && attempt === 0) {
-      cache.delete(id);
-      attempt++;
-      continue;
+    stale = problem?.expired ? all : null;
+    if (pos > from) { fails = 0; continue; } // ada kemajuan → lanjutkan dari byte terakhir
+    if (++fails >= 4 || (problem?.expired && fails >= 3)) {
+      if (started) return void res.destroy();
+      if (problem?.upstream) { res.setHeader('cache-control', 'no-store'); return void res.status(problem.upstream).end(); }
+      throw problem ?? new Error('Isi lagu kosong');
     }
-    res.status(up.status);
-    for (const h of PASS_HEADERS) {
-      const v = up.headers.get(h);
-      if (v) res.setHeader(h, v);
-    }
-    if (!up.headers.get('content-type') || up.headers.get('content-type') === 'application/octet-stream') res.setHeader('content-type', entry.mime);
-    res.setHeader('cache-control', 'private, max-age=3600');
-    if (!up.body) return res.end();
-    Readable.fromWeb(up.body).on('error', () => res.destroy()).pipe(res);
-    return;
+    await wait(problem?.expired ? 0 : 150 * 2 ** fails);
   }
 }
 

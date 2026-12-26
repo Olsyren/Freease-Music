@@ -13,7 +13,7 @@ import { useUi } from '../components/uiState';
 
 export function Artist() {
   const { id = '' } = useParams();
-  const r = useFetch(() => api.artist(id), [id]);
+  const r = useFetch(() => api.artist(id), [id], true);
   const following = useLibrary(() => db.isFollowing(id), false, [id]);
   if (r.error) return <div className="page"><ErrorBox error={r.error} retry={r.retry} /></div>;
   const a = r.data;
@@ -49,7 +49,7 @@ export function Artist() {
 
 export function RemotePlaylist() {
   const { id = '' } = useParams();
-  const r = useFetch(() => api.playlist(id), [id]);
+  const r = useFetch(() => api.playlist(id), [id], true);
   const set = useUi((s) => s.set);
   const nav = useNavigate();
   if (r.error) return <div className="page"><ErrorBox error={r.error} retry={r.retry} /></div>;
@@ -101,8 +101,8 @@ export function SharedSong() {
   const nav = useNavigate();
   const set = useUi((s) => s.set);
   useEffect(() => {
-    api.song(id).then((s) => { play([s], 0, 'Link yang dibagikan'); set({ nowPlaying: true }); nav('/', { replace: true }); })
-      .catch((e) => { toast(`Gagal membuka lagu: ${e.message}`); nav('/', { replace: true }); });
+    api.song(id).then((s) => { play([s], 0, 'Link yang dibagikan'); set({ nowPlaying: true }); nav('/music', { replace: true }); })
+      .catch((e) => { toast(`Gagal membuka lagu: ${e.message}`); nav('/music', { replace: true }); });
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="page"><Loading /></div>;
 }

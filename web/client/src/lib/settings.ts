@@ -15,7 +15,6 @@ export interface Settings {
   accent: number;
   amoled: boolean;
   autoplay: boolean;
-  normalize: boolean;
   eqEnabled: boolean;
   eqBands: number[]; // dB untuk 10 band
   bass: number; // 0..12 dB
@@ -40,6 +39,19 @@ export interface Settings {
   audioQuality: 'high' | 'low';
   /** Baris lirik tampil di notifikasi media & layar kunci (menggantikan nama artis). */
   lyricsInNotification: boolean;
+  /** Cara memilih di layar: 'auto' (tombol arah di TV), 'pointer' (sentuh/mouse/kursor), 'dpad' (tombol arah remote). */
+  navMode: 'auto' | 'pointer' | 'dpad';
+  /** Suara naik/turun halus saat putar & jeda. */
+  fadePlayPause: boolean;
+  /** Pakai mutu hemat otomatis selama memakai kuota seluler (Chrome Android memberi tahu jenis jaringannya). */
+  saverOnCellular: boolean;
+  downloadWifiOnly: boolean;
+  /** Antrean & lagu terakhir ditampilkan lagi saat dibuka. */
+  resumeQueue: boolean;
+  /** Latar layar pemutar mengikuti warna sampul. */
+  dynamicColor: boolean;
+  /** Cara baca huruf latin di bawah lirik Korea & Jepang. */
+  romanizeLyrics: boolean;
   set: (p: Partial<Settings>) => void;
 }
 
@@ -61,7 +73,6 @@ export const useSettings = create<Settings>()(
       accent: 0,
       amoled: false,
       autoplay: true,
-      normalize: true,
       eqEnabled: false,
       eqBands: EQ_PRESETS.Datar,
       bass: 0,
@@ -78,6 +89,13 @@ export const useSettings = create<Settings>()(
       videoMode: false,
       videoQuality: 0,
       audioQuality: 'high',
+      navMode: 'auto',
+      fadePlayPause: true,
+      saverOnCellular: false,
+      downloadWifiOnly: false,
+      resumeQueue: true,
+      dynamicColor: true,
+      romanizeLyrics: true,
       set: (p) => set(p),
     }),
     { name: 'freease-settings' },

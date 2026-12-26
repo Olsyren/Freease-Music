@@ -8,7 +8,14 @@ import { Failed, GridSkeleton, PosterCard, useLoad, useTitle } from '../ui';
 const ORDERS = [['popular', 'Populer'], ['latest', 'Terbaru'], ['rating', 'Rating'], ['title', 'A–Z']] as const;
 const TYPES = [['', 'Semua'], ['tv', 'TV'], ['movie', 'Movie'], ['ona', 'ONA'], ['ova', 'OVA'], ['special', 'Special']] as const;
 const STATUS = [['', 'Semua'], ['ongoing', 'Sedang tayang'], ['completed', 'Tamat']] as const;
-const SOURCES = [['', 'Animekompi'], ['od', 'Otakudesu'], ['ac', 'Anichin · Donghua']] as const;
+/** Sumber anime: filter yang didukung situsnya masing-masing. */
+export const SOURCES: { key: string; name: string; note?: string; order: readonly string[]; status: boolean }[] = [
+  { key: '', name: 'Animekompi', order: ['popular', 'latest', 'rating', 'title'], status: true },
+  { key: 'op', name: 'Oploverz', order: ['popular', 'latest'], status: false },
+  { key: 'od', name: 'Otakudesu', order: [], status: true },
+  { key: 'ac', name: 'Anichin', note: 'Donghua', order: ['popular', 'latest', 'rating', 'title'], status: true },
+  { key: 'rd', name: 'Raja Donghua', note: 'Donghua', order: ['popular', 'latest', 'rating', 'title'], status: true },
+];
 const OD_STATUS = [['', 'Sedang tayang'], ['completed', 'Tamat']] as const;
 
 export default function AnimeBrowse() {
@@ -17,14 +24,15 @@ export default function AnimeBrowse() {
   const type = sp.get('type') || '';
   const status = sp.get('status') || '';
   const genre = sp.get('genre') || '';
-  const source = sp.get('src') === 'od' ? 'od' : sp.get('src') === 'ac' ? 'ac' : '';
+  const from = SOURCES.find((x) => x.key === sp.get('src')) ?? SOURCES[0];
+  const source = from.key;
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<Anime[]>([]);
   const [showGenres, setShowGenres] = useState(!!genre);
   const genres = useLoad((s) => fs.genres(source || undefined, s), [source]);
   const key = `${source}|${order}|${type}|${status}|${genre}`;
   useEffect(() => { setPage(1); setItems([]); }, [key]);
-  const res = useLoad((s) => fs.browse(source === 'od' ? { source, status, genre, page } : source === 'ac' ? { source, order, status, genre, page } : { order, type, status, genre, page }, s), [key, page]);
+  const res = useLoad((s) => fs.browse(source ? { source, order, status, genre, page } : { order, type, status, genre, page }, s), [key, page]);
   useEffect(() => { if (res.data) setItems((old) => (page === 1 ? res.data!.items : [...old, ...res.data!.items.filter((x) => !old.some((o) => o.id === x.id))])); }, [res.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setSp(n, { replace: true }); };
   // Ganti sumber: filter milik sumber lama tidak berlaku lagi.
@@ -35,14 +43,14 @@ export default function AnimeBrowse() {
   return (
     <div className="page">
       <div className="h1" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <span>{source === 'ac' ? 'Donghua' : 'Anime'}{gName ? ` · ${gName}` : ''}</span>
+        <span>{from.note ?? 'Anime'}{gName ? ` · ${gName}` : ''}</span>
         <button className={`btn sm ${showGenres ? 'primary' : ''}`} onClick={() => setShowGenres((x) => !x)}><SlidersHorizontal size={15} />Genre</button>
       </div>
-      <div className="chips"><span className="sub" style={{ alignSelf: 'center', fontWeight: 700, flex: 'none' }}>Sumber</span>{SOURCES.map(([v, l]) => <button key={'src' + v} className={`chip ${source === v ? 'on' : ''}`} onClick={() => setSource(v)}>{l}</button>)}</div>
-      {source === 'ac' ? (
+      <div className="chips"><span className="sub" style={{ alignSelf: 'center', fontWeight: 700, flex: 'none' }}>Sumber</span>{SOURCES.map((x) => <button key={'src' + x.key} className={`chip ${source === x.key ? 'on' : ''}`} onClick={() => setSource(x.key)}>{x.name}{x.note ? ` · ${x.note}` : ''}</button>)}</div>
+      {source && source !== 'od' ? (
         <>
-          <div className="chips">{ORDERS.map(([v, l]) => <button key={v} className={`chip ${order === v ? 'on' : ''}`} onClick={() => set('order', v === 'popular' ? '' : v)}>{l}</button>)}</div>
-          <div className="chips">{STATUS.map(([v, l]) => <button key={'s' + v} className={`chip ${status === v ? 'on' : ''}`} onClick={() => set('status', v)}>{l}</button>)}</div>
+          <div className="chips">{ORDERS.filter(([v]) => from.order.includes(v)).map(([v, l]) => <button key={v} className={`chip ${order === v ? 'on' : ''}`} onClick={() => set('order', v === 'popular' ? '' : v)}>{l}</button>)}</div>
+          {from.status && <div className="chips">{STATUS.map(([v, l]) => <button key={'s' + v} className={`chip ${status === v ? 'on' : ''}`} onClick={() => set('status', v)}>{l}</button>)}</div>}
         </>
       ) : source ? (
         <div className="chips">{OD_STATUS.map(([v, l]) => <button key={'s' + v} className={`chip ${status === v && !genre ? 'on' : ''}`} onClick={() => { const n = new URLSearchParams(sp); n.delete('genre'); if (v) n.set('status', v); else n.delete('status'); setSp(n, { replace: true }); }}>{l}</button>)}</div>

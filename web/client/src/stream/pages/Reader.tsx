@@ -1,6 +1,7 @@
 // Pembaca komik: gulir vertikal (webtoon/manhwa) atau per halaman (manga), posisi tersimpan, bab berikut dimuat
 // lebih dulu, dan terjemahan teks gambar ke bahasa Indonesia (OCR di perangkat). Ketuk tengah = kontrol.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Picker } from '../../components/ui';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Columns2, ImageOff, Languages, Rows3, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
 import { toast } from '../../lib/toast';
@@ -155,15 +156,13 @@ export default function Reader() {
   const zoom = (d: number) => { const w = Math.max(360, Math.min(1400, width + d)); setWidth(w); pref.width = w; };
 
   return (
-    <div className={`reader ${ui ? '' : 'hide-ui'} ${mode === 'paged' ? 'paged' : ''}`}>
+    <div className={`reader ${ui ? '' : 'hide-ui'} ${mode === 'paged' ? 'paged' : ''}`} data-own-arrows>
       <div className="rtop">
         <button className="icon-btn" aria-label="Kembali ke detail" onClick={() => nav(routes.manga(mangaId))}><ChevronLeft size={24} /></button>
         <div className="t">
           <b className="ellipsis">{m?.title ?? 'Memuat…'}</b>
           {m && (
-            <select className="field" style={{ height: 30, padding: '0 8px', width: 'auto', maxWidth: '100%', fontSize: 13, background: 'transparent' }} value={chapterId} onChange={(e) => go({ id: e.target.value })} aria-label="Pilih bab">
-              {chapters.map((c) => <option key={c.id} value={c.id}>{c.number ? `Chapter ${c.number}` : c.title || 'Bab'}</option>)}
-            </select>
+            <Picker title="Pilih bab" className="reader-pick" width="auto" value={chapterId} onChange={(v) => go({ id: v })} items={chapters.map((c): [string, string] => [c.id, c.number ? `Chapter ${c.number}` : c.title || 'Bab'])} />
           )}
         </div>
         <button className={`icon-btn ${mode === 'scroll' ? 'on' : ''}`} aria-label="Mode gulir" title="Gulir vertikal (webtoon)" onClick={() => setM('scroll')}><Rows3 size={20} /></button>

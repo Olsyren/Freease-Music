@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Captions, ChevronDown, ChevronUp, Clapperboard, Headphones, Heart, Languages, ListPlus, Maximize, Settings2, Share2, SkipBack, SkipForward,
+  Captions, ChevronDown, ChevronUp, Clapperboard, Headphones, Heart, Languages, ListPlus, Maximize, Settings2, Share2, SkipBack, SkipForward, ThumbsDown,
 } from 'lucide-react';
+import { markBored } from './Menus';
 import { api, fmtTime, type VideoInfo } from '../lib/api';
 import * as db from '../lib/db';
 import { useFetch, usePosition } from '../lib/hooks';
 import { useSettings } from '../lib/settings';
 import { toast } from '../lib/toast';
 import type { Song } from '../lib/types';
-import { media, next, playNext, prev, seek, skipTo, usePlayer, videoHost } from '../player/player';
+import { next, playNext, prev, seek, skipTo, usePlayer, videoHost } from '../player/player';
 import { useSubtitles } from '../player/subtitles';
 import { enterFullscreen, setVideoMode, useVideo } from '../player/video';
 import { FloatingLyricsButton, MoreSheet, RepeatButton, ShuffleButton, useLiked } from './Shell';
@@ -59,7 +60,6 @@ export function WatchView({ close }: { close: () => void }) {
   const song = usePlayer((s) => s.queue[s.index]);
   const index = usePlayer((s) => s.index);
   const queue = usePlayer((s) => s.queue);
-  const hasVideo = usePlayer((s) => s.hasVideo);
   const duration = usePlayer((s) => s.duration);
   const from = usePlayer((s) => s.from);
   const videoMode = useSettings((s) => s.videoMode);
@@ -73,14 +73,14 @@ export function WatchView({ close }: { close: () => void }) {
   const [tab, setTab] = useState<'related' | 'queue'>('related');
   const liked = useLiked(song?.id);
   useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && !document.fullscreenElement && close();
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.scrim') && !document.fullscreenElement && close();
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [close]);
-  const info = useFetch((s) => (song ? api.videoInfo(song.id, s) : Promise.resolve(null)), [song?.id]);
-  const related = useFetch(() => (song ? api.related(song.id, true).then((l) => l.map((x) => ({ ...x, yt: true }))) : Promise.resolve([])), [song?.id]);
+  const info = useFetch((s) => (song ? api.videoInfo(song.id, s) : Promise.resolve(null)), [song?.id], true);
+  const related = useFetch(() => (song ? Promise.all([api.related(song.id, true), db.skipFilter()]).then(([l, ok]) => l.filter((x) => ok(x.id)).map((x) => ({ ...x, yt: true }))) : Promise.resolve([])), [song?.id]);
   if (!song) return null;
-  const showVideo = (video.active && video.ready) || (hasVideo && media.videoWidth > 0);
+  const showVideo = video.active && video.ready;
   const host = videoHost;
   const meta = [song.views, song.published].filter(Boolean).join(' • ');
   const upNext = queue.slice(index + 1, index + 41);
@@ -116,6 +116,7 @@ export function WatchView({ close }: { close: () => void }) {
               <button className={`pill ${subLang ? 'on' : ''}`} onClick={() => setCcOpen(true)}><Captions size={17} />{subLang === 'id' ? 'Subtitle: Indonesia' : subLang === 'orig' ? 'Subtitle: Asli' : 'Subtitle'}</button>
               {showVideo && <button className="pill" onClick={() => void enterFullscreen(host)}><Maximize size={17} />Layar penuh</button>}
               <button className={`pill ${liked ? 'on' : ''}`} onClick={() => db.setLiked(song, !liked).then(() => toast(liked ? 'Dihapus dari disukai' : 'Ditambahkan ke disukai'))}><Heart size={17} fill={liked ? 'currentColor' : 'none'} />{liked ? 'Disukai' : 'Suka'}</button>
+              <button className="pill" title="Lewati & jangan putar otomatis 60 hari" onClick={() => markBored(song)}><ThumbsDown size={17} />Bosan</button>
               <button className="pill" onClick={() => openMenu(song)}><ListPlus size={17} />Simpan</button>
               <button className={`pill ${!videoMode ? 'on' : ''}`} onClick={() => setVideoMode(!videoMode)}>{videoMode ? <Headphones size={17} /> : <Clapperboard size={17} />}{videoMode ? 'Hanya audio' : 'Tampilkan video'}</button>
               <button className="pill" onClick={() => void share()}><Share2 size={17} />Bagikan</button>
@@ -156,9 +157,9 @@ export function WatchView({ close }: { close: () => void }) {
 
 function UpNextRow({ song: s, onClick }: { song: Song; onClick: () => void }) {
   return (
-    <div className="up-next" role="button" tabIndex={0} onClick={onClick} onKeyDown={(e) => e.key === 'Enter' && onClick()}>
+    <div className="up-next" role="button" tabIndex={0} onClick={onClick} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onClick()}>
       <div className="vthumb">
-        <img src={`https://i.ytimg.com/vi/${s.id}/mqdefault.jpg`} alt="" loading="lazy" />
+        <img src={`https://i.ytimg.com/vi/${s.id}/mqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" />
         {s.duration > 0 && <span className="vbadge">{fmtTime(s.duration)}</span>}
       </div>
       <div style={{ minWidth: 0 }}>

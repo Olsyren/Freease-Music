@@ -1,18 +1,18 @@
 // Donghua (animasi China) sub Indonesia dari Anichin. ID diawali `ac:`. Server video dibuka lewat resolver bersama
-// di anime.js (OK.ru sampai 1080p, Blogger, dst.); Abyss & MEGA lewat iframe ber-sandbox (embed.js).
-import { fetchText, htmlLine, htmlText, SourceError, ttlCache, UA_DESKTOP } from './net.js';
+// di resolve.js (OK.ru sampai 1080p, Blogger, dst.); Abyss & MEGA lewat iframe ber-sandbox (embed.js).
+import { htmlLine, htmlText, SourceError, ttlCache, UA_DESKTOP, movingSite } from './net.js';
 import { imgUrl } from './media.js';
-import { sortSources } from './embed.js';
+import { openAll, servers } from './resolve.js';
 
-const BASE = (process.env.FS_ANICHIN_URL || 'https://anichin.moe').replace(/\/+$/, '');
+const site = movingSite(process.env.FS_ANICHIN_URL || 'https://anichin.moe');
 export const PREFIX = 'ac:';
 export const NAME = 'Anichin';
 const cache = ttlCache(300);
-const page = (path, ttl = 5 * 60_000) => cache(path, ttl, async () => (await fetchText(BASE + path, { ua: UA_DESKTOP, headers: { referer: BASE + '/' } })).text);
+const page = (path, ttl = 5 * 60_000) => cache(path, ttl, async () => (await site.text(path, { ua: UA_DESKTOP, headers: { referer: site.base + '/' } })).text, 6 * 3600_000);
 
 const SLUG = /^[a-z0-9][a-z0-9._-]{0,200}$/i;
-const abs = (u) => (!u ? null : u.startsWith('http') ? u : BASE + (u.startsWith('/') ? u : '/' + u));
-const img = (u) => imgUrl(abs(u ? htmlLine(u) : null), BASE + '/');
+const abs = (u) => (!u ? null : u.startsWith('http') ? u : site.base + (u.startsWith('/') ? u : '/' + u));
+const img = (u) => imgUrl(abs(u ? htmlLine(u) : null), site.base + '/');
 const slugOf = (u) => String(u ?? '').replace(/^https?:\/\/[^/]+/, '').match(/^\/(?:anime\/)?([^/?#"]+)\/?$/)?.[1] ?? null;
 // "Season 2 Episode 98 [124]": nomor dalam kurung = nomor total seri, supaya tidak bentrok dengan musim pertama.
 const epNum = (t) => { const m = String(t ?? '').match(/Episode\s+(\d+(?:\.\d+)?)(?:\s*\[(\d+(?:\.\d+)?)\])?/i); return m?.[2] ?? m?.[1] ?? ''; };
@@ -144,9 +144,7 @@ export async function detail(id) {
   };
 }
 
-const streamCache = ttlCache(200);
-/** [resolve] = resolver server video bersama dari anime.js ({ url, label, quality } → daftar sumber). */
-export async function episode(id, resolve) {
+export async function episode(id, opts = {}) {
   const slug = check(id);
   const html = await page(`/${slug}/`, 10 * 60_000);
   const title = htmlLine(html.match(/<h1 class="entry-title"[^>]*>([\s\S]*?)<\/h1>/)?.[1]);
@@ -161,18 +159,9 @@ export async function episode(id, resolve) {
   const mirrors = [...html.matchAll(/<option[^>]*value="([A-Za-z0-9+/=]{16,})"[^>]*>([^<]*)/g)].map((m) => {
     const decoded = Buffer.from(m[1], 'base64').toString();
     return { label: htmlLine(m[2]), url: decoded.match(/src="([^"]+)"/i)?.[1] };
-  }).filter((m) => m.url && /^https:/.test(m.url));
+  }).filter((m) => m.url && /^(https:)?\/\//.test(m.url));
 
-  let sources = [];
-  try {
-    sources = await streamCache('ep:' + slug, 40 * 60_000, async () => {
-      const all = await Promise.all(mirrors.map((m) => resolve({ url: m.url, label: m.label.replace(/\[[^\]]*\]/g, '').trim() || 'Server', quality: '' }).catch(() => [])));
-      const seen = new Set();
-      const out = sortSources(all.flat().filter((s) => !seen.has(s.url) && seen.add(s.url)));
-      if (!out.length) throw new Error('kosong');
-      return out;
-    });
-  } catch { sources = []; }
+  const { sources, more } = await servers('ep:' + id, opts, () => openAll(mirrors));
 
   let anime = null;
   if (series) anime = await detail(PREFIX + series).then(({ episodes, batch, altTitles, ...a }) => a).catch(() => null);
@@ -184,8 +173,7 @@ export async function episode(id, resolve) {
     anime,
     prev: prev ? { id: PREFIX + prev, number: num(prev) } : null,
     next: next ? { id: PREFIX + next, number: num(next) } : null,
-    sources,
-    unsupported: Math.max(0, mirrors.length - new Set(sources.map((s) => s.label)).size),
+    sources, more,
     downloads: [],
     episodes: list,
   };

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { pageZoom } from '../lib/zoom';
 
 /**
  * Elemen video (audio/video lokal atau player YouTube) tidak dipindah-pindah di DOM — iframe akan
@@ -10,8 +11,8 @@ export function VideoSlot({ host, className, style }: { host: HTMLElement; class
     const el = ref.current!;
     let raf = 0;
     const place = () => {
-      const r = el.getBoundingClientRect();
-      Object.assign(host.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+      const r = el.getBoundingClientRect(), z = pageZoom();
+      Object.assign(host.style, { left: `${r.left / z}px`, top: `${r.top / z}px`, width: `${r.width / z}px`, height: `${r.height / z}px` });
     };
     host.classList.add('placed');
     place();

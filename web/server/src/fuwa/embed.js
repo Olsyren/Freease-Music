@@ -22,8 +22,12 @@ export function embedSource(url, quality = 'Auto') {
   return [{ label: h.name, quality, type: 'embed', url: u.href }];
 }
 
-/** Urutan server: berkas langsung dulu (pemutar Freease sendiri), embed paling akhir; lalu kualitas tertinggi. */
+/**
+ * Urutan server: berkas langsung dulu (pemutar Freease sendiri), embed paling akhir; yang sudah terbukti jalan
+ * sebelum yang belum pasti; yang kualitasnya menyesuaikan sinyal (`heights`) sebelum yang tetap; lalu kualitas tertinggi.
+ */
 export function sortSources(list) {
   const h = (q) => Number(String(q).match(/\d+/)?.[0]) || 0;
-  return list.sort((a, b) => Number(a.type === 'embed') - Number(b.type === 'embed') || h(b.quality) - h(a.quality));
+  return list.sort((a, b) => Number(a.type === 'embed') - Number(b.type === 'embed') || Number(!!b.ok) - Number(!!a.ok)
+    || Number(!!b.heights) - Number(!!a.heights) || h(b.quality) - h(a.quality));
 }

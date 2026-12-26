@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { MoreVertical, Music2, Pause, Play, X } from 'lucide-react';
-import { art, fmtTime } from '../lib/api';
+import { Check, ChevronDown, MoreVertical, Music2, Pause, Play, X } from 'lucide-react';
+import { art, fmtTime, smaller } from '../lib/api';
 import type { Song } from '../lib/types';
 import { currentSong, usePlayer } from '../player/player';
 import { useUi } from './uiState';
 
 export function Artwork({ src, className = 'thumb', alt = '', round, style }: { src?: string | null; className?: string; alt?: string; round?: boolean; style?: React.CSSProperties }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [src]);
-  if (!src || failed) {
+  // Gambar besar kadang tidak ada atau ditolak: coba ukuran lebih kecil dulu sebelum menyerah.
+  const [tries, setTries] = useState(0);
+  useEffect(() => setTries(0), [src]);
+  const use = src && tries ? smaller(src) : src;
+  if (!use || tries > 1) {
     return (
       <div className={className} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg,#2a2a3c,#1c1c28)', borderRadius: round ? '50%' : undefined, ...style }}>
         <Music2 size={20} color="#6b6b80" />
       </div>
     );
   }
-  return <img className={className} src={src} alt={alt} loading="lazy" decoding="async" onError={() => setFailed(true)} style={{ borderRadius: round ? '50%' : undefined, ...style }} />;
+  return <img className={className} src={use} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setTries((n) => n + 1)} style={{ borderRadius: round ? '50%' : undefined, ...style }} />;
 }
 
 export function PlayingBars({ paused }: { paused?: boolean }) {
@@ -34,7 +36,7 @@ export function SongRow({ song, onPlay, index, wide, extra }: { song: Song; onPl
       onContextMenu={(e) => { e.preventDefault(); openMenu(song); }}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => e.key === 'Enter' && onPlay()}
+      onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onPlay()}
     >
       {index != null ? (
         <div className="num">{cur ? <PlayingBars paused={!playing} /> : index + 1}</div>
@@ -83,8 +85,9 @@ export function Slider({ value, max, onChange, onCommit, className = '', label }
       tabIndex={0}
       onKeyDown={(e) => {
         const step = max / 50;
-        if (e.key === 'ArrowRight') onCommit(Math.min(max, value + step));
-        if (e.key === 'ArrowLeft') onCommit(Math.max(0, value - step));
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault(); // pintasan panah global (maju/mundur lagu) tidak ikut jalan
+        onCommit(e.key === 'ArrowRight' ? Math.min(max, value + step) : Math.max(0, value - step));
       }}
       onPointerDown={(e) => {
         (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -148,13 +151,19 @@ export function Empty({ icon, title, sub, action }: { icon: ReactNode; title: st
 }
 
 export function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const scrim = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    // Hanya lembar teratas yang menutup; preventDefault menahan layar pemutar di bawahnya ikut tertutup.
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || [...document.querySelectorAll('.scrim')].pop() !== scrim.current) return;
+      e.preventDefault();
+      onClose();
+    };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [onClose]);
   return (
-    <div className="scrim" onClick={onClose}>
+    <div className="scrim" ref={scrim} onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog">
         <div className="grip" />
         {children}
@@ -183,7 +192,7 @@ export function Card({ to, onClick, image, title, sub, round, onPlay, onRemove }
       {sub && <div className="sub ellipsis" style={{ textAlign: round ? 'center' : undefined }}>{sub}</div>}
     </>
   );
-  return to ? <Link to={to} className={`card ${round ? 'round' : ''}`}>{body}</Link> : <div className={`card ${round ? 'round' : ''}`} onClick={onClick} role="button">{body}</div>;
+  return to ? <Link to={to} className={`card ${round ? 'round' : ''}`}>{body}</Link> : <div className={`card ${round ? 'round' : ''}`} onClick={onClick} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onClick?.()}>{body}</div>;
 }
 
 export function Loading() {
@@ -218,9 +227,9 @@ export function VideoCard({ song, onPlay }: { song: Song; onPlay: () => void }) 
   const openMenu = useUi((s) => s.openMenu);
   const meta = [song.views, song.published].filter(Boolean).join(' • ');
   return (
-    <div className={`video-card ${cur ? 'playing' : ''}`} onClick={onPlay} onContextMenu={(e) => { e.preventDefault(); openMenu(song); }} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onPlay()}>
+    <div className={`video-card ${cur ? 'playing' : ''}`} onClick={onPlay} onContextMenu={(e) => { e.preventDefault(); openMenu(song); }} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onPlay()}>
       <div className="vthumb">
-        <img src={`https://i.ytimg.com/vi/${song.id}/mqdefault.jpg`} alt="" loading="lazy" />
+        <img src={`https://i.ytimg.com/vi/${song.id}/mqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" />
         {song.live ? <span className="vbadge live">LANGSUNG</span> : song.duration > 0 && <span className="vbadge">{fmtTime(song.duration)}</span>}
       </div>
       <div className="vinfo">
@@ -230,5 +239,33 @@ export function VideoCard({ song, onPlay }: { song: Song; onPlay: () => void }) 
       </div>
       <button className="icon-btn sm menu-btn" aria-label="Menu" onClick={(e) => { e.stopPropagation(); openMenu(song); }}><MoreVertical size={18} /></button>
     </div>
+  );
+}
+
+/**
+ * Pengganti <select>: tombol yang membuka lembar berisi pilihan. Daftar tarik-turun bawaan browser tidak bisa
+ * dibuka di banyak browser TV (dengan kursor maupun tombol arah remote).
+ */
+export function Picker<T extends string | number>({ value, onChange, items, title, width = 170, className = '' }: { value: T; onChange: (v: T) => void; items: [T, string][]; title: string; width?: number | string; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const label = items.find(([v]) => v === value)?.[1] ?? String(value);
+  return (
+    <>
+      <button type="button" className={`field picker ${className}`} style={{ width }} aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
+        <span className="ellipsis">{label}</span><ChevronDown size={16} />
+      </button>
+      {open && (
+        <Sheet onClose={() => setOpen(false)}>
+          <div className="title" style={{ fontSize: 17, margin: '2px 4px 10px' }}>{title}</div>
+          <div className="picker-list">
+            {items.map(([v, l]) => (
+              <button key={String(v)} className={`picker-item ${v === value ? 'on' : ''}`} autoFocus={v === value} onClick={() => { onChange(v); setOpen(false); }}>
+                <span>{l}</span>{v === value && <Check size={18} />}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }

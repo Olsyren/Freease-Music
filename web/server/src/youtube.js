@@ -16,19 +16,31 @@ Platform.shim.eval = async (data, env) => {
 
 let client = null;
 let createdAt = 0;
+let creating = null;
+
+/** fetch dengan satu kali coba ulang saat jaringan ke YouTube terputus sesaat ("fetch failed"). */
+async function steadyFetch(input, init) {
+  const again = input instanceof Request ? input.clone() : input;
+  try {
+    return await Platform.shim.fetch(input, init);
+  } catch (e) {
+    if (e.name !== 'TypeError') throw e;
+    return Platform.shim.fetch(again, init);
+  }
+}
 
 /** Satu sesi InnerTube dipakai bersama; diperbarui tiap 6 jam (data pemain & visitor berganti). */
 export async function yt() {
-  if (!client || Date.now() - createdAt > 6 * 3600_000) {
-    client = await Innertube.create({
-      cache: new UniversalCache(false),
-      lang: process.env.FREEASE_LANG || 'id',
-      location: process.env.FREEASE_REGION || 'ID',
-      retrieve_player: true,
-    });
-    createdAt = Date.now();
-  }
-  return client;
+  if (client && Date.now() - createdAt <= 6 * 3600_000) return client;
+  // Permintaan yang datang bersamaan menunggu sesi yang sama, tidak membuat sesi masing-masing.
+  creating ??= Innertube.create({
+    cache: new UniversalCache(false),
+    lang: process.env.FREEASE_LANG || 'id',
+    location: process.env.FREEASE_REGION || 'ID',
+    retrieve_player: true,
+    fetch: steadyFetch,
+  }).then((c) => { client = c; createdAt = Date.now(); return c; }).finally(() => { creating = null; });
+  return creating;
 }
 
 const text = (v) => (v == null ? '' : typeof v === 'string' ? v : v.toString?.() ?? '');

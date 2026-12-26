@@ -1,5 +1,5 @@
 // Detail komik: info, sinopsis, daftar bab (tanda sudah dibaca), lanjut membaca, dan judul yang sama di sumber lain.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowDownUp, BookOpen, Info, Layers, Share2 } from 'lucide-react';
 import { ago, fs, routes, type Manga } from '../api';
@@ -19,6 +19,8 @@ export default function MangaDetail() {
   const [filter, setFilter] = useState('');
   const [more, setMore] = useState(false);
   const [showAlt, setShowAlt] = useState(false);
+  // Tanpa bab di sini, sumber lain langsung dicarikan.
+  useEffect(() => { if (m && m.chapters.length === 0) setShowAlt(true); }, [m]);
   const alts = useLoad(showAlt && m ? (s) => fs.alternatives(m, s) : null, [showAlt, m?.id]);
   useTitle(m?.title);
 
@@ -35,9 +37,9 @@ export default function MangaDetail() {
 
   return (
     <div className="page" style={{ position: 'relative', isolation: 'isolate' }}>
-      <div className="hero-bg" style={{ backgroundImage: m.cover ? `url("${m.cover}")` : undefined }} />
+      <div className="hero-bg" style={{ backgroundImage: m.cover ? [m.cover, m.coverAlt].filter(Boolean).map((u) => `url("${u}")`).join(', ') : undefined }} />
       <div className="dhead">
-        <div className="poster"><Img src={m.cover} kind="manga" /></div>
+        <div className="poster"><Img src={m.cover} spare={m.coverAlt} kind="manga" /></div>
         <div className="info">
           <div className="sub" style={{ fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase', fontSize: 12 }}>{m.type || 'Komik'} · {m.source} · {m.lang === 'id' ? 'Bahasa Indonesia' : 'English'}</div>
           <h1>{m.title}</h1>
@@ -64,7 +66,7 @@ export default function MangaDetail() {
           {!more && m.description.length > 280 && <button className="more sub" style={{ fontWeight: 700 }} onClick={() => setMore(true)}>Selengkapnya</button>}
         </div>
       )}
-      {m.partial && <div className="note"><Info size={18} />Sumber ini hanya memberi sebagian daftar bab (awal & terbaru). Bab tengah bisa dibaca dari sumber lain di bawah.</div>}
+      {m.partial && m.chapters.length > 0 && <div className="note"><Info size={18} />Sumber ini hanya memberi sebagian daftar bab (awal & terbaru). Bab tengah bisa dibaca dari sumber lain di bawah.</div>}
 
       <div className="h2">
         <span>Bab</span>
@@ -77,7 +79,7 @@ export default function MangaDetail() {
               : <div className="shelf posters">{(alts.data as Manga[]).map((x) => <PosterCard key={x.id} kind="manga" to={routes.manga(x.id)} image={x.cover} title={x.title} sub={`${x.source} · ${x.lang.toUpperCase()}`} />)}</div>}
         </div>
       )}
-      {m.chapters.length === 0 ? <div className="empty"><div className="title">Belum ada bab</div>Coba buka “Sumber lain”.</div> : (
+      {m.chapters.length === 0 ? <div className="empty"><div className="title">{m.mute ? `Server ${m.source} sedang tidak menjawab` : 'Belum ada bab'}</div>{(alts.data ?? []).length ? 'Baca judul ini dari sumber lain di atas.' : m.mute ? 'Coba lagi nanti, atau cari judulnya di sumber lain.' : 'Belum ada bab yang bisa dibaca di sumber ini.'}</div> : (
         <>
           <div className="ep-tools">
             {m.chapters.length > 15 && <input className="field" placeholder="Cari nomor bab…" value={filter} onChange={(e) => setFilter(e.target.value)} inputMode="decimal" aria-label="Cari bab" />}
@@ -86,7 +88,7 @@ export default function MangaDetail() {
           </div>
           <div className="ch-list">
             {chapters.slice(0, 400).map((c) => (
-              <div key={c.id} className={`ch-row ${seen.has(c.id) ? 'seen' : ''}`} role="link" tabIndex={0} onClick={() => nav(routes.read(m.id, c.id))} onKeyDown={(e) => e.key === 'Enter' && nav(routes.read(m.id, c.id))}>
+              <div key={c.id} className={`ch-row ${seen.has(c.id) ? 'seen' : ''}`} role="link" tabIndex={0} onClick={() => nav(routes.read(m.id, c.id))} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && nav(routes.read(m.id, c.id))}>
                 <div className="n">{label(c.number, c.title)}{c.number && c.title && <small className="ellipsis">{c.title}</small>}</div>
                 {prog?.itemId === c.id && <span className="pill grad">Terakhir</span>}
                 {c.at ? <span className="when">{ago(c.at)}</span> : null}

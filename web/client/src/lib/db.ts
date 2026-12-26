@@ -10,14 +10,20 @@ interface Schema {
   downloads: { key: string; value: { id: string; song: Song; blob: Blob; mime: string; savedAt: number } };
   lyrics: { key: string; value: { id: string; synced: string | null; plain: string | null; source: string | null; savedAt: number } };
   artists: { key: string; value: { id: string; name: string; thumbnail?: string | null } };
+  skip: { key: string; value: SkipEntry };
 }
+
+/** Lagu yang ditandai "Bosan": tidak diputar otomatis & tidak disarankan sampai `until`. */
+export interface SkipEntry { id: string; title: string; artist: string; thumbnail?: string | null; at: number; until: number }
 
 const DB_NAME = 'freease';
 let dbp: Promise<IDBPDatabase<any>> | null = null;
 
 export function db() {
-  dbp ??= openDB<any>(DB_NAME, 1, {
-    upgrade(d) {
+  dbp ??= openDB<any>(DB_NAME, 2, {
+    upgrade(d, oldVersion) {
+      if (oldVersion < 2) d.createObjectStore('skip', { keyPath: 'id' });
+      if (oldVersion >= 1) return;
       d.createObjectStore('liked', { keyPath: 'id' });
       d.createObjectStore('playlists', { keyPath: 'id' });
       const h = d.createObjectStore('history', { keyPath: 'id', autoIncrement: true });
@@ -43,7 +49,7 @@ export function onLibraryChange(fn: Listener) {
 function changed() {
   listeners.forEach((f) => f());
 }
-export const notifyChanged = changed;
+export const notifyChanged = () => { skipCache = null; changed(); };
 
 const strip = (s: Song): Song => ({
   id: s.id, title: s.title, artist: s.artist, artistId: s.artistId ?? null, album: s.album ?? null, duration: s.duration || 0, thumbnail: s.thumbnail ?? null,
@@ -238,4 +244,46 @@ export async function setFollow(a: { id: string; name: string; thumbnail?: strin
 }
 export async function isFollowing(id: string) {
   return !!(await (await db()).get('artists', id));
+}
+
+// ---------------------------------------------------------------- "Bosan" (jangan diputar dulu)
+export const SKIP_DAYS = 60;
+let skipCache: Map<string, number> | null = null;
+async function skipMap() {
+  if (!skipCache) {
+    const all: SkipEntry[] = await (await db()).getAll('skip');
+    skipCache = new Map(all.filter((e) => e.until > Date.now()).map((e) => [e.id, e.until]));
+  }
+  return skipCache;
+}
+/** Penyaring sinkron untuk daftar rekomendasi; dimuat sekali lalu diperbarui tiap perubahan. */
+export async function skipFilter(): Promise<(id: string) => boolean> {
+  const m = await skipMap();
+  return (id) => (m.get(id) ?? 0) <= Date.now();
+}
+/** Sama, tapi tanpa menunggu; null bila daftarnya belum termuat. */
+export function skipFilterNow(): ((id: string) => boolean) | null {
+  const m = skipCache;
+  return m && ((id) => (m.get(id) ?? 0) <= Date.now());
+}
+export async function isSkipped(id: string) {
+  return ((await skipMap()).get(id) ?? 0) > Date.now();
+}
+export async function setSkipped(s: Song, on: boolean, days = SKIP_DAYS) {
+  const d = await db();
+  if (on) {
+    const e: SkipEntry = { id: s.id, title: s.title, artist: s.artist, thumbnail: s.thumbnail ?? null, at: Date.now(), until: Date.now() + days * 86400_000 };
+    await d.put('skip', e);
+  } else await d.delete('skip', s.id);
+  skipCache = null;
+  await skipMap();
+  changed();
+}
+export async function skippedSongs(): Promise<SkipEntry[]> {
+  const all: SkipEntry[] = await (await db()).getAll('skip');
+  return all.filter((e) => e.until > Date.now()).sort((a, b) => b.at - a.at);
+}
+/** Lagu yang diputar sejak `since` — dipakai supaya radio tidak mengulang lagu yang baru saja didengar. */
+export async function playedSince(since: number): Promise<Set<string>> {
+  return new Set((await historySince(since)).map((e) => e.songId));
 }

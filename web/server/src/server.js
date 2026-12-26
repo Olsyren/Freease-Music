@@ -1,7 +1,7 @@
 // Server Freease Web: API (cari, info, radio, artis, playlist, lirik, stream) + aplikasi web hasil build.
 import express from 'express';
 import crypto from 'node:crypto';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as Y from './youtube.js';
@@ -13,6 +13,7 @@ import { limiter, rateLimit, securityHeaders } from './guard.js';
 import { mountStream } from './fuwa/routes.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const VERSION = JSON.parse(readFileSync(path.join(here, '../package.json'), 'utf8')).version;
 const PORT = Number(process.env.PORT || 8080);
 const PASSWORD = process.env.FREEASE_PASSWORD || '';
 const SECRET = process.env.FREEASE_SECRET || crypto.randomBytes(32).toString('hex');
@@ -26,7 +27,8 @@ app.disable('x-powered-by');
 const TRUST = process.env.TRUST_PROXY ?? 'loopback, linklocal, uniquelocal';
 app.set('trust proxy', TRUST === 'false' ? false : TRUST);
 app.use(securityHeaders);
-app.use(rateLimit({ windowMs: 60_000, max: Number(process.env.RATE_LIMIT_PER_MIN || 600) }));
+const PER_MIN = Number(process.env.RATE_LIMIT_PER_MIN || 600);
+app.use(rateLimit({ windowMs: 60_000, max: { api: PER_MIN, signed: PER_MIN * 10, page: PER_MIN * 5 } }));
 app.use(express.json({ limit: '100kb' }));
 
 // ---------------------------------------------------------------- kata sandi (opsional)
@@ -36,7 +38,7 @@ const authed = (req) => !PASSWORD || (req.headers.cookie || '').split(/;\s*/).in
 
 app.get('/api/config', (req, res) => {
   const voice = existsSync(VOICE_DIR) ? readdirSync(VOICE_DIR).filter((f) => /\.(ogg|opus|m4a|mp3)$/.test(f)) : [];
-  res.json({ needsPassword: !!PASSWORD, authed: authed(req), voice, version: '2.0.0' });
+  res.json({ needsPassword: !!PASSWORD, authed: authed(req), voice, version: VERSION });
 });
 
 // Kunci sementara setelah 8 kali salah dalam 15 menit (per IP) — menghentikan tebak-tebakan kata sandi.
@@ -61,6 +63,37 @@ app.use('/api', (req, res, next) => {
 });
 app.use('/voice', (req, res, next) => (authed(req) ? next() : res.status(401).end()), express.static(VOICE_DIR, { maxAge: '7d' }));
 
+// ---------------------------------------------------------------- jatah per pengunjung (web terbuka untuk umum)
+// Operator seluler menaruh banyak pelanggan di belakang satu IP, jadi batasnya longgar untuk orang biasa.
+const sameIp = (req) => req.ip || 'unknown';
+const quota = (max, msg) => {
+  const l = limiter({ windowMs: 60_000, max });
+  return (req, res, next) => {
+    const sec = l.hit(sameIp(req));
+    if (!sec) return next();
+    res.setHeader('Retry-After', String(sec));
+    res.status(429).json({ error: msg, busy: true, retryAfter: sec });
+  };
+};
+/** Rute yang bisa menjalankan yt-dlp. */
+const heavy = quota(Number(process.env.RESOLVE_PER_MIN || 120), 'Terlalu banyak lagu diminta sekaligus, tunggu sebentar');
+const wordy = quota(40, 'Terlalu banyak terjemahan diminta, tunggu sebentar');
+/** Aliran yang berjalan bersamaan, per IP dan seluruh server. */
+const MAX_STREAMS_IP = Number(process.env.STREAMS_PER_IP || 24), MAX_STREAMS = Number(process.env.STREAMS_TOTAL || 200);
+const streams = new Map();
+let streamCount = 0;
+const streamSlot = (req, res, next) => {
+  const ip = sameIp(req), n = streams.get(ip) || 0;
+  if (n >= MAX_STREAMS_IP || streamCount >= MAX_STREAMS) {
+    res.setHeader('Retry-After', '5');
+    return res.status(503).json({ error: 'Server sedang ramai, coba lagi sebentar', busy: true, retryAfter: 5 });
+  }
+  streams.set(ip, n + 1); streamCount++;
+  res.on('close', () => { const k = streams.get(ip) - 1; if (k) streams.set(ip, k); else streams.delete(ip); streamCount--; });
+  next();
+};
+app.use(['/api/fs/media', '/api/fs/hls'], streamSlot);
+
 // ---------------------------------------------------------------- API
 const wrap = (fn) => async (req, res) => {
   try {
@@ -70,10 +103,19 @@ const wrap = (fn) => async (req, res) => {
     // Tanpa query string: kata kunci pencarian pengguna tidak ikut tercatat di log server.
     console.error(req.method, req.path, e.message);
     if (!res.headersSent) res.removeHeader('cache-control'); // galat jangan sampai disimpan browser
-    if (!res.headersSent) res.status(e.status || (e.blocked ? 503 : 500)).json({ error: e.message, blocked: !!e.blocked });
+    if (!res.headersSent && e.retryAfter) res.setHeader('Retry-After', String(e.retryAfter));
+    if (!res.headersSent) res.status(e.status || (e.blocked ? 503 : 500)).json({ error: publicMessage(e), blocked: !!e.blocked, busy: !!e.busy, kind: e.kind, retryAfter: e.retryAfter });
     else res.destroy();
   }
 };
+
+/** Pesan mentah yt-dlp (alamat, jejak) tidak dikirim ke pengunjung. */
+function publicMessage(e) {
+  if (e.kind === 'gone') return 'Lagu ini sudah tidak tersedia di YouTube';
+  if (e.blocked) return 'YouTube sedang membatasi server ini untuk sementara';
+  if (e.kind === 'error') return 'Lagu ini belum bisa diambil dari YouTube';
+  return e.message;
+}
 
 const ID = /^[A-Za-z0-9_-]{6,64}$/;
 const needId = (req) => {
@@ -121,15 +163,15 @@ app.get('/api/diagnose', wrap(ownerOnly(async () => {
 })));
 
 /** Cek cepat apakah server bisa mengambil audio lagu ini (dipakai klien untuk memilih mode putar). */
-app.get('/api/playable/:id', wrap(async (req) => {
+app.get('/api/playable/:id', heavy, wrap(async (req) => {
   try {
     await resolve(needId(req));
     return { ok: true };
   } catch (e) {
-    return { ok: false, blocked: !!e.blocked, error: e.message };
+    return { ok: false, blocked: !!e.blocked, busy: !!e.busy, gone: e.kind === 'gone', retryAfter: e.retryAfter, error: publicMessage(e) };
   }
 }));
-app.get('/api/stream/:id', wrap(async (req, res) => {
+app.get('/api/stream/:id', streamSlot, wrap(async (req, res) => {
   await proxy(needId(req), req, res, { kind: 'audio', quality: req.query.q === 'low' ? 'low' : 'high', m4a: req.query.f === 'm4a' });
 }));
 const CODECS = ['av01', 'vp9', 'avc1'];
@@ -138,12 +180,12 @@ const codecsOf = (q) => {
   return list.length ? list : ['avc1'];
 };
 /** Video tanpa suara (disinkronkan dengan audio di browser). h = tinggi maks., c = codec yang didukung browser. */
-app.get('/api/video/:id', wrap(async (req, res) => {
+app.get('/api/video/:id', streamSlot, wrap(async (req, res) => {
   const h = Math.min(2160, Math.max(144, Number(req.query.h) || 720));
   await proxy(needId(req), req, res, { kind: 'video', height: h, codecs: codecsOf(req.query.c) });
 }));
 /** Info video: deskripsi, suka, subscriber, tanggal, bab, dan subtitle yang tersedia. */
-app.get('/api/videoinfo/:id', wrap(async (req, res) => {
+app.get('/api/videoinfo/:id', heavy, wrap(async (req, res) => {
   const m = (await resolve(needId(req))).meta || {};
   res.setHeader('cache-control', 'private, max-age=3600');
   return {
@@ -152,14 +194,14 @@ app.get('/api/videoinfo/:id', wrap(async (req, res) => {
   };
 }));
 /** Subtitle: ?lang=id (Indonesia, diterjemahkan bila perlu) | orig | kode bahasa. */
-app.get('/api/captions/:id', wrap(async (req, res) => {
+app.get('/api/captions/:id', heavy, wrap(async (req, res) => {
   const lang = /^[a-zA-Z-]{2,12}$/.test(String(req.query.lang || '')) ? String(req.query.lang) : 'id';
   const r = await captions(needId(req), lang);
   res.setHeader('cache-control', 'private, max-age=86400');
   return r;
 }));
 /** Terjemahkan teks (judul, deskripsi, lirik) — maks. 400 baris / 20.000 karakter per permintaan. */
-app.post('/api/translate', wrap(async (req) => {
+app.post('/api/translate', wordy, wrap(async (req) => {
   const lines = Array.isArray(req.body?.lines) ? req.body.lines.slice(0, 400).map((l) => String(l).slice(0, 2000)) : [];
   if (!lines.length || lines.join('').length > 20000) throw Object.assign(new Error('Teks terlalu panjang'), { status: 400 });
   const to = /^[a-z]{2}(-[A-Z]{2})?$/.test(String(req.body?.to || '')) ? req.body.to : 'id';
@@ -167,7 +209,7 @@ app.post('/api/translate', wrap(async (req) => {
 }));
 
 /** Resolusi video yang tersedia untuk lagu ini (untuk pilihan kualitas). */
-app.get('/api/formats/:id', wrap(async (req) => {
+app.get('/api/formats/:id', heavy, wrap(async (req) => {
   const e = await resolve(needId(req));
   const codecs = codecsOf(req.query.c);
   return { heights: [...new Set(e.video.filter((v) => codecs.includes(v.codec)).map((v) => v.height))].sort((a, b) => a - b) };
@@ -184,8 +226,23 @@ if (existsSync(CLIENT_DIR)) {
     maxAge: '1y',
     setHeaders: (res, p) => { if (p.endsWith('index.html') || p.endsWith('sw.js') || p.endsWith('.webmanifest')) res.setHeader('cache-control', 'no-cache'); },
   }));
+  // Berkas yang tidak ada = 404, bukan index.html (dulu tab lama menerima HTML sebagai JavaScript).
+  app.get(/^\/assets\/|\.(js|css|map|png|webp|svg|ico|json|txt|xml|webmanifest)$/i, (req, res) => res.status(404).type('txt').send('Tidak ada'));
   app.get('*', (req, res) => res.sendFile(path.join(CLIENT_DIR, 'index.html'), { headers: { 'cache-control': 'no-cache' } }));
 }
 
+// Galat sebelum sampai ke rute (alamat cacat seperti /%c0, JSON rusak): jawaban singkat tanpa jejak & path server.
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) console.error(req.method, err.message);
+  if (res.headersSent) return res.destroy();
+  res.removeHeader('cache-control');
+  res.status(status).json({ error: status === 500 ? 'Ada gangguan di server' : 'Permintaan tidak valid' });
+});
+
 // HOST=127.0.0.1 bila di belakang reverse proxy (Caddy) di mesin yang sama.
-app.listen(PORT, process.env.HOST || undefined, () => console.log(`Freease Web siap di http://${process.env.HOST || 'localhost'}:${PORT}${PASSWORD ? ' (dengan kata sandi)' : ''}`));
+const srv = app.listen(PORT, process.env.HOST || undefined, () => console.log(`Freease Web siap di http://${process.env.HOST || 'localhost'}:${PORT}${PASSWORD ? ' (dengan kata sandi)' : ''}`));
+// Caddy memakai ulang sambungan; server yang menutup lebih dulu membuat permintaan berikutnya gagal (502).
+srv.keepAliveTimeout = 180_000;
+srv.headersTimeout = 185_000;

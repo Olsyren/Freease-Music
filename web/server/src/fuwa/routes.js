@@ -1,4 +1,4 @@
-// Rute API Freease Stream (/api/fs/...): anime (Animekompi + Otakudesu), donghua (Anichin), manga/manhwa/manhua, proxy video & gambar.
+// Rute API Freease Stream (/api/fs/...): anime & donghua (daftar sumbernya di anime.js), manga/manhwa/manhua, proxy video & gambar.
 import * as A from './anime.js';
 import * as M from './manga.js';
 import { mountMedia } from './media.js';
@@ -8,7 +8,7 @@ const wrap = (maxAge, fn) => async (req, res) => {
   try {
     const out = await fn(req, res);
     if (res.headersSent) return;
-    res.setHeader('cache-control', `private, max-age=${maxAge}`);
+    res.setHeader('cache-control', `private, max-age=${typeof maxAge === 'function' ? maxAge(out) : maxAge}`);
     res.json(out);
   } catch (e) {
     console.error('fs', req.path, e.message);
@@ -19,13 +19,15 @@ const str = (v, n = 200) => String(v ?? '').trim().slice(0, n);
 
 export function mountStream(app) {
   mountMedia(app);
+  // Pemutar bertanya ke sini saat macet: yang putus internetnya, atau server videonya?
+  app.get('/api/fs/ping', (req, res) => res.set('cache-control', 'no-store').status(204).end());
 
   app.get('/api/fs/anime/home', wrap(180, () => A.home()));
   app.get('/api/fs/donghua/home', wrap(180, () => A.donghuaHome()));
   app.get('/api/fs/anime/browse', wrap(300, (req) => A.browse({
     order: str(req.query.order, 20), page: Number(req.query.page) || 1, genre: str(req.query.genre, 40) || undefined,
     type: str(req.query.type, 20) || undefined, status: str(req.query.status, 20) || undefined,
-    source: ['od', 'ac'].includes(req.query.source) ? req.query.source : undefined,
+    source: A.isSource(req.query.source) ? req.query.source : undefined,
   })));
   app.get('/api/fs/anime/sources', wrap(86400, () => A.SOURCES));
   app.get('/api/fs/anime/alternatives', wrap(1800, (req) => {
@@ -34,11 +36,14 @@ export function mountStream(app) {
   }));
   app.get('/api/fs/anime/latest', wrap(180, (req) => A.latestEpisodes(Number(req.query.page) || 1)));
   app.get('/api/fs/anime/search', wrap(600, (req) => A.search(str(req.query.q, 100))));
-  app.get('/api/fs/anime/genres', wrap(21600, (req) => A.genres(['od', 'ac'].includes(req.query.source) ? req.query.source : undefined)));
-  app.get('/api/fs/anime/schedule', wrap(900, (req) => A.schedule(req.query.kind === 'donghua' ? 'donghua' : undefined)));
+  app.get('/api/fs/anime/genres', wrap(21600, (req) => A.genres(A.isSource(req.query.source) ? req.query.source : undefined)));
+  // Sampul yang masih dicari membuat jawabannya disimpan sebentar saja.
+  app.get('/api/fs/anime/schedule', wrap((days) => (days.some((d) => d.items.some((x) => !x.cover)) ? 20 : 900), (req) => A.schedule(req.query.kind === 'donghua' ? 'donghua' : undefined)));
   app.get('/api/fs/anime/:id', wrap(300, (req) => A.detail(req.params.id)));
-  // Tautan video kedaluwarsa dalam ±1 jam: jangan disimpan browser lama-lama.
-  app.get('/api/fs/episode/:id', wrap(60, (req) => A.episode(req.params.id)));
+  // Tautan video kedaluwarsa dalam ±1 jam: jangan disimpan browser. `fresh=1` = pemutar melaporkan
+  // tautannya mati, jadi dibuka ulang dari sumber (paling sering sekali per 15 detik per episode). `all=1` = tunggu
+  // semua server selesai dibuka (jawaban biasa dikirim begitu ada yang terbukti jalan).
+  app.get('/api/fs/episode/:id', (req, res) => wrap(0, () => A.episode(req.params.id, { fresh: req.query.fresh === '1', all: req.query.all === '1' }))(req, res));
   app.get('/api/fs/episode-elsewhere', wrap(60, (req) => {
     const alts = Array.isArray(req.query.alt) ? req.query.alt : req.query.alt ? [req.query.alt] : [];
     return A.episodeElsewhere(str(req.query.id, 220), str(req.query.title, 200), alts.map((a) => str(a, 200)).slice(0, 3), str(req.query.n, 20));

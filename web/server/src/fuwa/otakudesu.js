@@ -1,16 +1,17 @@
 // Sumber anime kedua: Otakudesu (HTML, subtitle Indonesia, rilis sangat cepat). ID diawali `od:` supaya bisa
 // hidup berdampingan dengan ID Animekompi. Server videonya dibuka di sini: odcdn (MP4 langsung), Blogger, Filedon.
-import { fetchText, decodeEntities, htmlLine, htmlText, SourceError, ttlCache, UA_DESKTOP } from './net.js';
-import { mediaUrl } from './media.js';
-import { embedSource, sortSources } from './embed.js';
-import { resolveHls } from './hosts.js';
+import { fetchText, movingSite, decodeEntities, htmlLine, htmlText, quiet, SourceError, ttlCache, UA_DESKTOP } from './net.js';
+import { imgUrl, mediaUrl } from './media.js';
+import { embedSource } from './embed.js';
+import { filedon, resolveHls } from './hosts.js';
+import { blogger, resolveSource, servers } from './resolve.js';
 
 // Domain Otakudesu sering berganti; tautan dibaca tanpa memedulikan host-nya.
-const BASE = (process.env.FS_OTAKUDESU_URL || 'https://otakudesu.blog').replace(/\/+$/, '');
+const site = movingSite(process.env.FS_OTAKUDESU_URL || 'https://otakudesu.show', ['https://otakudesu.cx', 'https://otakudesu.best']);
 export const PREFIX = 'od:';
 export const NAME = 'Otakudesu';
 const cache = ttlCache(300);
-const page = (path, ttl = 5 * 60_000) => cache(path, ttl, async () => (await fetchText(BASE + path, { ua: UA_DESKTOP, headers: { referer: BASE + '/' } })).text);
+const page = (path, ttl = 5 * 60_000) => cache(path, ttl, async () => (await site.text(path, { ua: UA_DESKTOP, headers: { referer: site.base + '/' } })).text, 6 * 3600_000);
 
 const SLUG = /^[a-z0-9][a-z0-9._-]{0,200}$/i;
 const slugOf = (url, kind) => String(url ?? '').match(new RegExp(`/${kind}/([^/?#"]+)/?`))?.[1] ?? null;
@@ -26,7 +27,7 @@ function check(id) {
 }
 
 const base = (o) => ({
-  id: PREFIX + o.slug, title: o.title, cover: o.cover ?? null, banner: null, synopsis: o.synopsis ?? null, type: o.type ?? null,
+  id: PREFIX + o.slug, title: o.title, cover: imgUrl(o.cover, site.base + '/'), banner: null, synopsis: o.synopsis ?? null, type: o.type ?? null,
   status: o.status ?? null, year: o.year ?? null, rating: o.rating ?? null, studio: o.studio ?? null, views: null, genres: o.genres ?? [], source: NAME,
 });
 
@@ -104,6 +105,23 @@ export async function search(q) {
   return out;
 }
 
+// Halaman jadwal tidak memuat gambar: sampulnya diambil dari halaman judulnya di belakang layar, lalu diingat seminggu.
+const COVER_TTL = 7 * 86400_000;
+const covers = new Map();
+let filling = null;
+const coverOf = (slug) => { const c = covers.get(slug); return c && c.exp > Date.now() ? c : null; };
+async function fillCovers(slugs) {
+  const left = slugs.filter((x) => !coverOf(x));
+  await Promise.all([0, 1, 2, 3].map(async () => {
+    for (let x = left.shift(); x; x = left.shift()) {
+      const html = await page(`/anime/${x}/`).catch(() => null);
+      const src = html?.match(/class=['"]fotoanime[^>]*><img[^>]+src="([^"]+)"/)?.[1] ?? null;
+      if (covers.size > 600) covers.delete(covers.keys().next().value);
+      covers.set(x, { src, exp: Date.now() + (src ? COVER_TTL : 3600_000) });
+    }
+  }));
+}
+
 const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 export async function schedule() {
   const html = await page('/jadwal-rilis/', 30 * 60_000);
@@ -116,6 +134,13 @@ export async function schedule() {
       if (slug) out.get(day).push({ id: PREFIX + slug, title: htmlLine(a[2]), cover: null, episode: '', time: null });
     }
   }
+  const items = [...out.values()].flat();
+  const slugs = items.map((x) => x.id.slice(PREFIX.length)).filter((x) => !coverOf(x));
+  if (slugs.length) {
+    filling ??= fillCovers(slugs).finally(() => { filling = null; });
+    await quiet(filling, 3500);
+  }
+  for (const x of items) x.cover = imgUrl(coverOf(x.id.slice(PREFIX.length))?.src, site.base + '/');
   return DAYS.map((day) => ({ day, items: out.get(day) }));
 }
 
@@ -156,41 +181,36 @@ export async function detail(id) {
 // ---------------------------------------------------------------- server video
 
 const ITAG = { 18: 360, 22: 720, 37: 1080, 59: 480 };
-async function resolveEmbed(url, quality, label, blogger) {
+async function resolveEmbed(url, quality, label) {
   const host = (() => { try { return new URL(url).hostname; } catch { return ''; } })();
   if (host === 'desustream.net' || host.endsWith('.desustream.net')) {
-    const { text } = await fetchText(url, { ua: UA_DESKTOP, timeout: 12000, headers: { referer: BASE + '/' } });
+    const { text } = await fetchText(url, { ua: UA_DESKTOP, timeout: 12000, headers: { referer: site.base + '/' } });
     const t = decodeEntities(text);
     const mp4 = t.match(/https:\/\/[a-z0-9.-]+\/[^"'\s<>]+\.mp4[^"'\s<>]*/i)?.[0];
-    if (mp4) return [{ label, quality, type: 'mp4', url: mediaUrl(mp4, BASE + '/') }];
+    if (mp4) return [{ label, quality, type: 'mp4', url: mediaUrl(mp4, site.base + '/') }];
     const gv = [...t.matchAll(/https:\/\/[a-z0-9.-]+googlevideo\.com\/videoplayback\?[^"'\s<>]+/g)].map((m) => m[0]);
     if (gv.length) return gv.slice(0, 1).map((u) => ({ label, quality: ITAG[Number(u.match(/[?&]itag=(\d+)/)?.[1])] ? `${ITAG[Number(u.match(/[?&]itag=(\d+)/)?.[1])]}p` : quality, type: 'mp4', url: mediaUrl(u) }));
     return [];
   }
   if (host === 'www.blogger.com' && url.includes('video.g')) return (await blogger(url, label)).map((s) => ({ ...s, quality: s.quality === 'Auto' ? quality : s.quality }));
-  if (host === 'filedon.co' || host.endsWith('.filedon.co')) {
-    const { text } = await fetchText(url, { ua: UA_DESKTOP, timeout: 12000, headers: { referer: BASE + '/' } });
-    const data = decodeEntities(text.match(/data-page="([^"]+)"/)?.[1] ?? '').replace(/\\\//g, '/');
-    const file = data.match(/"url":"(https:\/\/[^"]+\.(?:mp4|mkv|webm)\?[^"]+)"/)?.[1] ?? data.match(/"url":"(https:\/\/[^"]+\.mp4)"/)?.[1];
-    return file ? [{ label, quality, type: 'mp4', url: mediaUrl(file.replace(/\\u0026/g, '&')) }] : [];
-  }
-  const hls = await resolveHls(url, label, quality, BASE + '/').catch(() => []);
+  if (/(^|\.)pixeldrain\.com$/.test(host)) return resolveSource({ url, label, quality });
+  if (host === 'filedon.co' || host.endsWith('.filedon.co')) return filedon(url, label, quality, site.base + '/');
+  const hls = await resolveHls(url, label, quality, site.base + '/').catch(() => []);
   return hls.length ? hls : embedSource(url, quality);
 }
 
 const ajax = async (body) => {
-  const r = await fetch(BASE + '/wp-admin/admin-ajax.php', {
+  const r = await fetch(site.base + '/wp-admin/admin-ajax.php', {
     method: 'POST', body: new URLSearchParams(body),
-    headers: { 'user-agent': UA_DESKTOP, referer: BASE + '/', 'x-requested-with': 'XMLHttpRequest' }, signal: AbortSignal.timeout(12000),
+    headers: { 'user-agent': UA_DESKTOP, referer: site.base + '/', 'x-requested-with': 'XMLHttpRequest' }, signal: AbortSignal.timeout(12000),
   });
   if (!r.ok) throw new SourceError(`Sumber menolak (HTTP ${r.status})`);
   return (await r.json())?.data;
 };
 
-const streamCache = ttlCache(200);
 const WANT = /^(odcdn|ondesu|odstream|desu|blogs?|filedon|pdrain|mega|vidhide)/i;
 
-export async function episode(id, blogger) {
+export async function episode(id, opts = {}) {
   const slug = check(id);
   const html = await page(`/episode/${slug}/`, 10 * 60_000);
   const title = htmlLine(html.match(/<h1 class="posttl">([\s\S]*?)<\/h1>/)?.[1]);
@@ -213,32 +233,25 @@ export async function episode(id, blogger) {
   // Pemutar bawaan halaman: cuma alamat embed-nya yang dibaca, lalu dibuka jadi berkas video.
   const iframe = html.match(/id="pembed">(?:<div[^>]*>)?<[a-z]+ src="(https:\/\/[^"]+)"/)?.[1];
 
-  let sources = [];
-  try {
-    sources = await streamCache('ep:' + slug, 40 * 60_000, async () => {
-      const jobs = [];
-      if (iframe) jobs.push(resolveEmbed(iframe, '480p', 'ODCDN', blogger));
-      const picked = mirrors.filter((m) => WANT.test(m.name));
-      if (picked.length && nonceAct && embedAct) {
-        const nonce = await ajax({ action: nonceAct });
-        for (const m of picked) {
-          jobs.push((async () => {
-            let d;
-            try { d = JSON.parse(Buffer.from(m.content, 'base64').toString()); } catch { return []; }
-            const enc = await ajax({ ...d, nonce, action: embedAct });
-            const src = Buffer.from(String(enc ?? ''), 'base64').toString().match(/src="([^"]+)"/)?.[1];
-            const label = /mega/i.test(m.name) ? 'MEGA' : /cdn/i.test(m.name) ? 'ODCDN' : /desu|stream/i.test(m.name) ? 'Desustream' : /blog/i.test(m.name) ? 'Blogger' : /vidhide/i.test(m.name) ? 'VidHide' : /filedon/i.test(m.name) ? 'Filedon' : m.name;
-            return src ? resolveEmbed(decodeEntities(src), m.quality, label, blogger) : [];
-          })().catch(() => []));
-        }
+  const { sources, more } = await servers('ep:' + id, opts, async () => {
+    const jobs = [];
+    if (iframe) jobs.push(resolveEmbed(iframe, '480p', 'ODCDN'));
+    const picked = mirrors.filter((m) => WANT.test(m.name));
+    if (picked.length && nonceAct && embedAct) {
+      const nonce = await ajax({ action: nonceAct }).catch(() => null);
+      for (const m of nonce ? picked : []) {
+        jobs.push((async () => {
+          let d;
+          try { d = JSON.parse(Buffer.from(m.content, 'base64').toString()); } catch { return []; }
+          const enc = await ajax({ ...d, nonce, action: embedAct });
+          const src = Buffer.from(String(enc ?? ''), 'base64').toString().match(/src="([^"]+)"/)?.[1];
+          const label = /mega/i.test(m.name) ? 'MEGA' : /cdn/i.test(m.name) ? 'ODCDN' : /desu|stream/i.test(m.name) ? 'Desustream' : /blog/i.test(m.name) ? 'Blogger' : /vidhide/i.test(m.name) ? 'VidHide' : /filedon/i.test(m.name) ? 'Filedon' : m.name;
+          return src ? resolveEmbed(decodeEntities(src), m.quality, label) : [];
+        })().catch(() => []));
       }
-      const all = (await Promise.all(jobs.map((j) => j.catch(() => [])))).flat();
-      const seen = new Set();
-      const out = sortSources(all.filter((s) => !seen.has(s.url) && seen.add(s.url)));
-      if (!out.length) throw new Error('kosong');
-      return out;
-    });
-  } catch { sources = []; }
+    }
+    return jobs;
+  });
 
   let anime = null;
   if (animeSlug) anime = await detail(PREFIX + animeSlug).then(({ episodes, batch, altTitles, ...a }) => a).catch(() => null);
@@ -249,8 +262,7 @@ export async function episode(id, blogger) {
     anime,
     prev: prev ? { id: PREFIX + prev, number: num(prev) } : null,
     next: next ? { id: PREFIX + next, number: num(next) } : null,
-    sources,
-    unsupported: Math.max(0, new Set(mirrors.map((m) => m.name)).size - new Set(sources.map((s) => s.label)).size),
+    sources, more,
     downloads: [],
     episodes: list,
   };

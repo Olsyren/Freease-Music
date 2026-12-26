@@ -86,7 +86,8 @@ dan nonton video apa aja dengan subtitle terjemahan Indonesia.
 <img src="docs/screenshots/web-beranda.webp" alt="Freease Musik di browser" width="100%">
 
 **Freease Stream** itu tempat nonton dan baca:
-- Anime subtitle Indonesia dari Animekompi dan Otakudesu, episode baru biasanya udah ada di hari yang sama
+- Anime subtitle Indonesia dari Animekompi, Oploverz, dan Otakudesu, donghua dari Anichin dan Raja Donghua
+- Kalau sinyal lambat gambarnya turun sendiri, kalau server mati pindah sendiri, dan posisi nontonnya diingat
 - Donghua dari Anichin, banyak yang sampai 1080p
 - Manga, manhwa, dan manhua dari tujuh sumber, ada mode webtoon dan mode per halaman
 - Komik bahasa lain bisa langsung diterjemahin ke bahasa Indonesia di atas balon katanya
@@ -97,7 +98,7 @@ dan nonton video apa aja dengan subtitle terjemahan Indonesia.
 Tampilannya menyesuaikan layar, dari HP sampai monitor lebar, dan bisa dipasang ke layar utama biar kebuka kayak
 aplikasi (Chrome: menu, lalu Tambahkan ke layar utama). Kode dan cara pasangnya ada di [web/README.md](web/README.md).
 
-Untuk sekarang versi web masih pakai kata sandi. Kalau mau coba, hubungi aku aja.
+Versi web sekarang terbuka buat siapa aja, tanpa kata sandi. Tinggal buka [freease.cloud](https://freease.cloud).
 
 ## Build sendiri
 

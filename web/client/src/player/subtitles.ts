@@ -17,8 +17,9 @@ let ctrl: AbortController | null = null;
 
 function load() {
   const s = currentSong();
-  const lang = useSettings.getState().subtitleLang;
-  const k = s && lang && !isLocalFile(s.id) ? `${s.id}|${lang}` : '';
+  const { subtitleLang: lang, videoMode } = useSettings.getState();
+  // Subtitle cuma tampil di atas video, jadi jangan diminta selagi hanya audio.
+  const k = s && lang && videoMode && usePlayer.getState().mode === 'stream' && !isLocalFile(s.id) ? `${s.id}|${lang}` : '';
   if (k === key) return;
   key = k;
   cues = [];
@@ -48,6 +49,6 @@ setInterval(() => {
   if (t !== useSubtitles.getState().text) useSubtitles.setState({ text: t });
 }, 150);
 
-usePlayer.subscribe((s, p) => { if (s.index !== p.index || s.queue !== p.queue) load(); });
-useSettings.subscribe((s, p) => { if (s.subtitleLang !== p.subtitleLang) load(); });
+usePlayer.subscribe((s, p) => { if (s.loadSeq !== p.loadSeq || s.mode !== p.mode) load(); });
+useSettings.subscribe((s, p) => { if (s.subtitleLang !== p.subtitleLang || s.videoMode !== p.videoMode) load(); });
 load();

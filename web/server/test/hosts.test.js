@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { unpack } from '../src/fuwa/hosts.js';
 import { hlsUrl, mountMedia } from '../src/fuwa/media.js';
+import { _allowInternalForTest } from '../src/fuwa/net.js';
+
+_allowInternalForTest(true); // sumber tiruan di 127.0.0.1
 
 test('unpack membuka JS terkemas (p,a,c,k,e,d)', () => {
   const packed = "eval(function(p,a,c,k,e,d){return p}('0({1:\"2://3.4/5.6\"})',7,7,'setup|file|https|cdn|example|master|m3u8'.split('|'),0,{}))";

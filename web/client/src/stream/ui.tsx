@@ -6,14 +6,16 @@ import { fs, routes } from './api';
 import { toast } from '../lib/toast';
 import { isFav, setFav, useStore, type Kind } from './store';
 
-export function Img({ src, kind = 'anime', alt = '' }: { src?: string | null; kind?: Kind; alt?: string }) {
-  const [bad, setBad] = useState(false);
-  useEffect(() => setBad(false), [src]);
-  if (!src || bad) {
+/** [spare] = gambar cadangan kalau [src] sudah dihapus sumbernya. */
+export function Img({ src, spare, kind = 'anime', alt = '' }: { src?: string | null; spare?: string | null; kind?: Kind; alt?: string }) {
+  const [bad, setBad] = useState(0);
+  useEffect(() => setBad(0), [src]);
+  const use = [src, spare].filter(Boolean)[bad];
+  if (!use) {
     const I = kind === 'anime' ? Film : BookOpen;
     return <div className="ph"><I size={26} /></div>;
   }
-  return <img src={src} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBad(true)} />;
+  return <img src={use} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBad((n) => n + 1)} />;
 }
 
 /** Judul yang sama di sumber anime lain; [epNumber] membawa langsung ke episode itu. */
@@ -55,7 +57,7 @@ export function PosterCard({ to, image, title, sub, kind = 'anime', badge, badge
 export function EpisodeCard({ to, image, title, ep, badge, progress }: { to: string; image?: string | null; title: string; ep: string; badge?: string | null; progress?: number }) {
   const nav = useNavigate();
   return (
-    <div className="ecard" role="link" tabIndex={0} onClick={() => nav(to)} onKeyDown={(e) => e.key === 'Enter' && nav(to)}>
+    <div className="ecard" role="link" tabIndex={0} onClick={() => nav(to)} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && nav(to)}>
       <div className="eimg">
         <Img src={image} alt="" />
         {badge && <span className="badge">{badge}</span>}

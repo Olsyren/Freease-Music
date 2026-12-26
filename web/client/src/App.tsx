@@ -2,12 +2,15 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { api } from './lib/api';
 import { ACCENTS, useSettings } from './lib/settings';
+import { dpadOn, installRemote } from './lib/remote';
 import { toast } from './lib/toast';
 import { next, prev, restoreQueue, seek, position, setVolume, toggle, usePlayer } from './player/player';
 import { AssistantPanel, setVoiceClips, WakeListener } from './assistant/Assistant';
 import { AddToPlaylistSheet, SongMenu, Toast } from './components/Menus';
 import { BottomNav, MiniPlayer, NowPlaying, PlayerBar, SidePanel, Sidebar } from './components/Shell';
+import { WaitNotice } from './components/WaitNotice';
 import { FullscreenControls } from './components/FullscreenControls';
+import { RowArrows } from './components/RowArrows';
 import { SubtitleOverlay } from './components/SubtitleOverlay';
 import './player/sponsor';
 import './player/resume';
@@ -21,7 +24,13 @@ import Settings from './pages/Settings';
 import Profile from './pages/Profile';
 import LocalFiles from './pages/LocalFiles';
 import Landing from './Landing';
-const StreamShell = lazy(() => import('./stream/StreamShell'));
+// Tab lama sesudah pembaruan: potongan aplikasinya sudah tidak ada di server → muat ulang sekali.
+const StreamShell = lazy(() => import('./stream/StreamShell').then((m) => { sessionStorage.removeItem('freease-chunk'); return m; }, (e) => {
+  if (sessionStorage.getItem('freease-chunk')) throw e;
+  sessionStorage.setItem('freease-chunk', '1');
+  location.reload();
+  return new Promise<never>(() => {});
+}));
 
 function Theme() {
   const accent = useSettings((s) => s.accent);
@@ -50,15 +59,31 @@ function ScrollTop() {
   return null;
 }
 
-/** Pintasan keyboard (laptop/PC): Spasi putar/jeda, ←/→ maju-mundur 5 dtk, Shift+←/→ lagu, ↑/↓ volume, / cari. */
+/** Tombol media remote TV/keyboard: berlaku di semua mode navigasi. */
+const MEDIA: Record<string, () => void> = {
+  MediaPlayPause: toggle, MediaPlay: toggle, MediaPause: toggle, MediaTrackNext: () => void next(), MediaTrackPrevious: prev,
+  MediaFastForward: () => seek(position() + 10), MediaRewind: () => seek(position() - 10),
+};
+
+/**
+ * Pintasan keyboard (laptop/PC): Spasi putar/jeda, ←/→ maju-mundur 5 dtk, Shift+←/→ lagu, ↑/↓ volume, / cari.
+ * Di mode remote TV tombol arah dipakai memindah sorotan (lib/remote), jadi pintasan panah dimatikan.
+ */
 function Shortcuts() {
   const navigate = useNavigate();
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      const media = MEDIA[e.key] ?? (e.keyCode === 415 || e.keyCode === 19 ? toggle : undefined);
+      if (media && usePlayer.getState().index >= 0) { e.preventDefault(); media(); return; }
       const el = e.target as HTMLElement;
-      if (el.closest('input, textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((el.closest('input, textarea, select, [contenteditable]') && !el.hasAttribute('data-remote-trap')) || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      if (dpadOn() && /^Arrow/.test(e.key)) return;
       const vol = usePlayer.getState().volume;
-      if (e.code === 'Space' || e.key === 'k') { e.preventDefault(); toggle(); }
+      if (e.code === 'Space' || e.key === 'k') {
+        // Spasi di atas tombol yang disorot = tekan tombol itu, bukan putar/jeda.
+        if (el.closest('button, a, [role=button], [role=switch], [role=tab]')) return;
+        e.preventDefault(); toggle();
+      }
       else if (e.key === 'ArrowRight') { e.preventDefault(); if (e.shiftKey) next(); else seek(position() + 5); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); if (e.shiftKey) prev(); else seek(position() - 5); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); setVolume(vol + 0.1); }
@@ -120,6 +145,7 @@ function Shell() {
       {ui.assistant && <AssistantPanel />}
       <WakeListener onWake={onWake} />
       <Toast />
+      <RowArrows />
       <ScrollTop />
       <Shortcuts />
       <TitleSync />
@@ -144,6 +170,8 @@ function Login({ onDone }: { onDone: () => void }) {
   );
 }
 
+installRemote();
+
 export default function App() {
   const [phase, setPhase] = useState<'loading' | 'login' | 'ready'>('loading');
   const load = useCallback(() => {
@@ -159,13 +187,14 @@ export default function App() {
   return (
     <BrowserRouter>
       <Theme />
-      {phase === 'loading' ? null : phase === 'login' ? <Login onDone={load} /> : (
+      {phase === 'loading' ? <div className="boot"><img src="/logo.svg" alt="Freease" /><div className="spinner" /></div> : phase === 'login' ? <Login onDone={load} /> : (
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/stream/*" element={<Suspense fallback={<div className="landing"><div className="spinner" /></div>}><StreamShell /></Suspense>} />
           <Route path="*" element={<Shell />} />
         </Routes>
       )}
+      <WaitNotice />
     </BrowserRouter>
   );
 }

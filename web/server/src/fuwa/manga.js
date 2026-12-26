@@ -1,7 +1,7 @@
 // Manga/manhwa/manhua Freease Stream. Sumber Indonesia: Komiku, Shinigami, Komikindo, Bacakomik, WEBTOON; Inggris:
 // MangaPark, MangaGoku. Id berawalan sumber (km:, sh:, ki:, bk:, wt:, mp:, kk:) supaya satu rute melayani semuanya.
 // Gambar selalu lewat proxy server (imgUrl) karena banyak CDN komik menolak tanpa Referer yang pas.
-import { fetchJson, fetchText, htmlLine, htmlText, quiet, sameTitle, SourceError, ttlCache, UA_DESKTOP } from './net.js';
+import { fetchJson, fetchText, movingSite, htmlLine, htmlText, quiet, sameTitle, SourceError, ttlCache, UA_DESKTOP } from './net.js';
 import { imgUrl } from './media.js';
 
 const cache = ttlCache(500);
@@ -75,7 +75,7 @@ const komiku = {
     });
     return {
       id: 'km:' + raw, title, source: 'Komiku', lang: 'id',
-      cover: kmImg(h.match(/<meta property="og:image" content="([^"]+)"/)?.[1]?.split('?')[0]),
+      cover: kmImg(htmlLine(h.match(/<meta property="og:image" content="([^"]+)"/)?.[1] ?? '').replace(/(komiku\.\w+\/[^?]*)\?.*$/, '$1') || null),
       description: htmlText(h.match(/<p class="desc"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? ''),
       genres: [...h.matchAll(/<li class="genre">[\s\S]*?<span>([\s\S]*?)<\/span>/g)].map((m) => htmlLine(m[1])),
       status: status(row('Status')), author: row('Author') ?? row('Pengarang'), type: row('Tipe') ?? row('Jenis Komik'),
@@ -86,13 +86,18 @@ const komiku = {
   async pages(raw) {
     const { text: h } = await fetchText(KM.site + raw);
     const start = Math.max(0, h.indexOf('id="Baca_Komik"'));
-    const imgs = [...h.slice(start).matchAll(/<img[^>]+src="(https:\/\/img\.komiku[^"]+)"/g)].map((m) => htmlLine(m[1])).filter((u) => u.includes('/upload'));
+    // Halaman komik bertanda kelas `klazy`/`ww`; sisanya iklan dan sampul judul lain.
+    const imgs = [...h.slice(start).matchAll(/<img\b[^>]*>/g)].map((m) => m[0])
+      .map((t) => ({ t, u: htmlLine((t.match(/\sdata-src="(https:[^"]+)"/) ?? t.match(/\ssrc="(https:[^"]+)"/))?.[1] ?? '') }))
+      .filter(({ t, u }) => u.includes('/upload') && (/class="[^"]*\b(?:klazy|ww)\b/.test(t) || /^https:\/\/img\.komiku/.test(u))).map((x) => x.u);
     return [...new Set(imgs)].map(kmImg);
   },
 };
 
 // ---------------------------------------------------------------- Shinigami (Indonesia, JSON)
 const SH = 'https://api.shngm.io/v1';
+/** Kapan daftar babnya terakhir tidak dijawab: selama itu judulnya ditaruh paling belakang di pencarian. */
+let shSilent = 0;
 const shCard = (d) => ({
   id: 'sh:' + d.manga_id, title: String(d.title ?? '').trim(), cover: imgUrl(d.cover_portrait_url || d.cover_image_url || null, 'https://shinigami.asia/'),
   type: d.taxonomy?.Format?.[0]?.name ?? null, latest: d.latest_chapter_number != null ? String(d.latest_chapter_number) : null,
@@ -114,17 +119,21 @@ const shinigami = {
     const j = await fetchJson(`${SH}/manga/detail/${encodeURIComponent(raw)}`);
     const d = j.data;
     if (!d) throw new SourceError('Komik tidak ditemukan', 404);
-    // API Shinigami hanya melayani halaman pertama (halaman lain 502): ambil 24 bab awal + 24 bab terbaru.
+    // API Shinigami hanya melayani halaman pertama (yang lain 502), dan sejak Desember 2026 sering cuma urutan
+    // terbaru: ambil 24 bab terbaru, ditambah 24 bab awal kalau dijawab. Kalau dua-duanya mati, rinciannya tetap
+    // ditampilkan (`partial`) supaya bab dari sumber lain bisa ditawarkan.
     const url = (order) => `${SH}/chapter/${encodeURIComponent(raw)}/list?page=1&page_size=24&sort_by=chapter_number&sort_order=${order}`;
-    const [asc, desc] = await Promise.all([fetchJson(url('asc')), fetchJson(url('desc')).catch(() => ({ data: [] }))]);
+    const [asc, desc] = await Promise.all(['asc', 'desc'].map((o) => fetchJson(url(o)).catch((e) => ({ data: [], galat: e }))));
     const chapters = [...(asc.data ?? []), ...(desc.data ?? [])].map((x) => ({ id: 'sh:' + x.chapter_id, number: x.chapter_number != null ? String(x.chapter_number) : null, title: x.chapter_title || null, at: Date.parse(x.release_date) || null }));
-    const partial = (asc.meta?.total_record ?? 0) > new Set(chapters.map((c) => c.id)).size;
+    const mute = !!(asc.galat && desc.galat);
+    shSilent = mute ? Date.now() : 0;
+    const partial = mute || Math.max(asc.meta?.total_record ?? 0, desc.meta?.total_record ?? 0, d.latest_chapter_number ?? 0) > new Set(chapters.map((c) => c.id)).size;
     return {
       ...shCard(d), description: htmlText(d.description ?? ''),
       genres: (d.taxonomy?.Genre ?? []).map((g) => g.name).filter(Boolean),
       status: { 1: 'Ongoing', 2: 'Tamat', 3: 'Hiatus' }[d.status] ?? null,
       author: (d.taxonomy?.Author ?? []).map((a) => a.name).join(', ') || null,
-      chapters: tidyChapters(chapters), partial,
+      chapters: tidyChapters(chapters), partial, mute,
     };
   },
   async pages(raw) {
@@ -181,9 +190,11 @@ const webtoon = {
     wtPath.set(id, real);
     const title = htmlText(h.match(/<h1 class="subj">([\s\S]*?)<\/h1>/)?.[1] ?? h.match(/<meta property="og:title" content="([^"]+)"/)?.[1] ?? raw);
     const chapters = [];
-    let cursor = '';
+    let cursor = '', partial = false;
     for (let i = 0; i < 30; i++) {
-      const j = await fetchJson(`https://m.webtoons.com/api/v1/${kind === 'w' ? 'webtoon' : 'canvas'}/${no}/episodes?pageSize=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { headers: { referer: 'https://m.webtoons.com/' } });
+      const ask = () => fetchJson(`https://m.webtoons.com/api/v1/${kind === 'w' ? 'webtoon' : 'canvas'}/${no}/episodes?pageSize=1000${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { timeout: 10000, headers: { referer: 'https://m.webtoons.com/' } });
+      const j = await ask().catch(() => ask()).catch(() => null);
+      if (!j) { if (!chapters.length) throw new SourceError('Daftar bab WEBTOON sedang tidak menjawab'); partial = true; break; }
       const r = j.result ?? j;
       for (const e of r.episodeList ?? []) if (e.viewerLink) chapters.push({ id: 'wt:/' + String(e.viewerLink).replace(/^\/+/, '') + '/', title: e.episodeTitle || null, at: e.exposureDateMillis ?? null });
       cursor = r.nextCursor ?? '';
@@ -197,7 +208,7 @@ const webtoon = {
       description: htmlText(h.match(/<meta property="og:description" content="([^"]*)"/)?.[1] ?? ''),
       genres: [htmlText(h.match(/<h2 class="genre[^"]*">([\s\S]*?)<\/h2>/)?.[1] ?? '')].filter(Boolean),
       status: null, author: h.match(/<meta property="com-linewebtoon:webtoon:author" content="([^"]*)"/)?.[1] || null, altTitles: [],
-      chapters,
+      chapters, partial,
     };
   },
   async pages(raw) {
@@ -283,16 +294,15 @@ const KK = 'https://www.mangagoku.com';
 const kkImg = (u) => imgUrl(u ? (u.startsWith('//') ? 'https:' + u : u.startsWith('http') ? u : KK + u) : null, KK + '/');
 function kkList(h) {
   const covers = new Map();
-  for (const m of h.matchAll(/<img src="([^"]+)" alt="([^"]*)"/g)) if (!covers.has(m[2])) covers.set(decodeEntitiesSafe(m[2]), m[1]);
+  for (const m of h.matchAll(/<img src="([^"]+)" alt="([^"]*)"/g)) if (!covers.has(htmlLine(m[2]))) covers.set(htmlLine(m[2]), m[1]);
   const out = new Map();
-  for (const m of h.matchAll(/<a title="([^"]+)"[^>]*href="\/manga\/([a-z0-9-]+)"/g)) {
-    const title = htmlLine(m[1]);
-    if (out.has(m[2])) continue;
-    out.set(m[2], { id: 'kk:' + m[2], title, cover: kkImg(covers.get(title)), source: 'MangaGoku', lang: 'en' });
+  for (const m of h.matchAll(/<a\b[^>]*\shref="\/manga\/([a-z0-9-]+)"[^>]*>/g)) {
+    const title = htmlLine(m[0].match(/\stitle="([^"]+)"/)?.[1] ?? '');
+    if (!title || out.has(m[1])) continue;
+    out.set(m[1], { id: 'kk:' + m[1], title, cover: kkImg(covers.get(title)), source: 'MangaGoku', lang: 'en' });
   }
   return [...out.values()];
 }
-const decodeEntitiesSafe = (s) => htmlLine(s);
 const kakalot = {
   name: 'MangaGoku', lang: 'en',
   async browse({ order = 'popular', page = 1 } = {}) {
@@ -336,23 +346,25 @@ const kakalot = {
 
 // ---------------------------------------------------------------- Komikindo & Bacakomik (Indonesia, tema yang sama)
 // Halaman bab memuat banner iklan di antara gambar; yang diambil cuma gambar ber-alt judul bab itu.
-function animposx(name, base, listPath) {
-  const img = (u) => imgUrl(u ? htmlLine(u) : null, base + '/');
+function animposx(name, start, listPath) {
+  const site = movingSite(start);
+  const img = (u) => imgUrl(u ? htmlLine(u) : null, site.base + '/');
   const slugOf = (u) => String(u ?? '').match(/\/komik\/([^/"?#]+)\/?/)?.[1];
   const key = name === 'Komikindo' ? 'ki' : 'bk';
   const list = (h) => {
     const out = [];
     const seen = new Set();
-    for (const m of h.matchAll(/<div class="animposx">([\s\S]*?)(?=<div class="animepost">|<\/section>|$)/g)) {
+    // Tema lama memakai `animposx`, tema baru Komikindo (akhir 2026) kartu `k3-card`.
+    for (const m of h.matchAll(/(?:<div class="animposx">|<article\b[^>]*class="k3-card[^>]*>)([\s\S]*?)(?=<div class="animepost">|<\/article>|<\/section>|$)/g)) {
       const b = m[1].slice(0, 6000);
-      const slug = slugOf(b.match(/<a href="([^"]+)"/)?.[1]);
+      const slug = slugOf(b.match(/<a\b[^>]*\shref="([^"]+)"/)?.[1]);
       if (!slug || seen.has(slug)) continue;
       seen.add(slug);
       const title = htmlLine(b.match(/title="(?:Komik\s+)?([^"]+)"/)?.[1] ?? slug);
       out.push({
         id: `${key}:${slug}`, title, source: name, lang: 'id',
         cover: img((b.match(/data-lazy-src="([^"]+)"/) ?? b.match(/<img[^>]+src="(https:[^"]+)"/))?.[1]?.replace(/\?resize=.*$/, '')),
-        type: b.match(/typeflag (Manga|Manhwa|Manhua)/i)?.[1] ?? null,
+        type: b.match(/typeflag (Manga|Manhwa|Manhua)/i)?.[1] ?? m[0].match(/data-kind="(Manga|Manhwa|Manhua)"/i)?.[1] ?? null,
         latest: chapterNum(b.match(/Ch(?:apter)?\.?\s*([\d.]+)/i)?.[1]),
       });
     }
@@ -363,26 +375,26 @@ function animposx(name, base, listPath) {
     async browse({ order = 'popular', page = 1, type } = {}) {
       const q = new URLSearchParams({ order: order === 'latest' ? 'update' : 'popular' });
       if (type) q.set('type', String(type).toLowerCase());
-      const { text } = await fetchText(`${base}/${listPath}/${page > 1 ? `page/${page}/` : ''}?${q}`, { ua: UA_DESKTOP });
+      const { text } = await site.text(`/${listPath}/${page > 1 ? `page/${page}/` : ''}?${q}`, { ua: UA_DESKTOP });
       return list(text);
     },
     async search(q) {
-      const { text } = await fetchText(`${base}/?s=${encodeURIComponent(q)}`, { ua: UA_DESKTOP });
+      const { text } = await site.text(`/?s=${encodeURIComponent(q)}`, { ua: UA_DESKTOP });
       return list(text);
     },
     async detail(raw) {
-      const { text: h } = await fetchText(`${base}/komik/${encodeURIComponent(raw)}/`, { ua: UA_DESKTOP });
+      const { text: h } = await site.text(`/komik/${encodeURIComponent(raw)}/`, { ua: UA_DESKTOP });
       const spe = (label) => { const m = h.match(new RegExp(`<b>${label}:?</b>([\\s\\S]*?)</span>`, 'i')); return m ? htmlLine(m[1]) || null : null; };
-      const title = htmlLine(h.match(/<h1 class="entry-title"[^>]*>\s*(?:Komik\s+)?([\s\S]*?)<\/h1>/)?.[1] ?? raw);
-      const thumb = h.match(/class="thumb"[\s\S]{0,800}?(?:data-lazy-src|src)="(https:[^"]+)"/)?.[1];
-      const chapters = [...h.matchAll(/<span class="lchx">\s*<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => {
-        const path = m[1].replace(base, '');
+      const title = htmlLine(h.match(/<h1[^>]*class="entry-title[^>]*>\s*(?:Komik\s+)?([\s\S]*?)<\/h1>/)?.[1] ?? raw);
+      const thumb = (h.match(/class="thumb"[\s\S]{0,800}?(?:data-lazy-src|src)="(https:[^"]+)"/) ?? h.match(/<meta property="og:image" content="([^"]+)"/))?.[1];
+      const chapters = [...h.matchAll(/<span class="lchx"[^>]*>\s*<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => {
+        const path = m[1].replace(/^https?:\/\/[^/]+/, '');
         return { id: `${key}:${path}`, number: chapterNum(htmlLine(m[2])), title: null, at: null };
       }).filter((c) => c.id.startsWith(`${key}:/`));
       return {
         id: `${key}:${raw}`, title, source: name, lang: 'id', cover: img(thumb?.replace(/\?resize=.*$/, '')),
-        description: htmlText(h.match(/entry-content-single"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? ''),
-        genres: [...(h.match(/class="genre-info"[\s\S]*?<\/div>/)?.[0] ?? h.match(/<div class="genre[^"]*">([\s\S]*?)<\/div>/)?.[1] ?? '').matchAll(/rel="tag"[^>]*>([^<]+)</g)].map((m) => htmlLine(m[1])),
+        description: htmlText((h.match(/entry-content-single"[^>]*>([\s\S]*?)<\/div>/) ?? h.match(/<p itemprop="description">([\s\S]*?)<\/p>/))?.[1] ?? ''),
+        genres: [...(h.match(/class="genre-info"[\s\S]*?<\/div>/)?.[0] ?? h.match(/<div class="(?:ks-)?genre[^"]*">([\s\S]*?)<\/div>/)?.[1] ?? '').matchAll(/rel="tag"[^>]*>([^<]+)</g)].map((m) => htmlLine(m[1])),
         status: status(spe('Status')), author: spe('Pengarang') ?? spe('Author'), type: spe('Jenis Komik') ?? spe('Grafis'),
         altTitles: (spe('Judul Alternatif') ?? '').split(',').map((x) => x.trim()).filter((x) => x && x !== title).slice(0, 6),
         chapters: tidyChapters(chapters),
@@ -390,18 +402,18 @@ function animposx(name, base, listPath) {
     },
     async pages(raw) {
       if (!/^\/[a-z0-9._%-]+\/?$/i.test(raw)) throw new SourceError('ID bab tidak valid', 400);
-      const { text: c } = await fetchText(base + raw, { ua: UA_DESKTOP });
-      const t = htmlLine(c.match(/<h1 class="entry-title"[^>]*>\s*(?:Komik\s+)?([\s\S]*?)<\/h1>/)?.[1] ?? '');
+      const { text: c } = await site.text(raw, { ua: UA_DESKTOP });
+      const t = htmlLine(c.match(/<h1[^>]*class="entry-title[^>]*>\s*(?:Komik\s+)?([\s\S]*?)<\/h1>/)?.[1] ?? '');
       const urls = [...c.matchAll(/<img\b([^>]*)>/g)].map((m) => m[1])
-        .filter((a) => t && htmlLine(a.match(/alt="([^"]*)"/)?.[1] ?? '') === t)
+        .filter((a) => { const alt = htmlLine(a.match(/alt="([^"]*)"/)?.[1] ?? ''); return t && (alt === t || alt.startsWith(t + ' ')); })
         .map((a) => (a.match(/data-lazy-src="([^"]+)"/) ?? a.match(/\ssrc="(https:[^"]+)"/))?.[1])
         .filter(Boolean).map(htmlLine);
       return [...new Set(urls)].map(img);
     },
   };
 }
-const komikindo = animposx('Komikindo', 'https://komikindo.ch', 'daftar-manga');
-const bacakomik = animposx('Bacakomik', 'https://bacakomik.my', 'daftar-komik');
+const komikindo = animposx('Komikindo', 'https://komikindo.sh', 'daftar-manga');
+const bacakomik = animposx('Bacakomik', 'https://bacakomik.cx', 'daftar-komik');
 
 // ---------------------------------------------------------------- gabungan
 export const SOURCES = { km: komiku, sh: shinigami, ki: komikindo, bk: bacakomik, wt: webtoon, mp: mangapark, kk: kakalot };
@@ -413,11 +425,19 @@ function route(id) {
   return { src: SOURCES[m[1]], raw: m[2] };
 }
 
+// Gambar di halaman judul kadang sudah dihapus padahal yang di daftar masih ada: diingat sebagai cadangan.
+const listed = new Map();
+function remember(items) {
+  for (const x of items) if (x?.cover) { listed.delete(x.id); listed.set(x.id, x.cover); }
+  while (listed.size > 5000) listed.delete(listed.keys().next().value);
+  return items;
+}
+
 export async function browse(source, opts = {}) {
   const s = SOURCES[source];
   if (!s) throw new SourceError('Sumber tidak dikenal', 400);
   const page = Math.max(1, Math.min(200, Number(opts.page) || 1));
-  return cached(`b:${source}:${opts.order}:${page}:${opts.type ?? ''}:${opts.genre ?? ''}`, 10 * MIN, () => s.browse({ ...opts, page }));
+  return cached(`b:${source}:${opts.order}:${page}:${opts.type ?? ''}:${opts.genre ?? ''}`, 10 * MIN, async () => remember(await s.browse({ ...opts, page })));
 }
 
 /** Cari di semua sumber sekaligus; sumber yang gagal/lambat dilewati. */
@@ -429,8 +449,10 @@ export async function search(q, lang) {
     const res = await Promise.all(keys.map((k) => quiet(SOURCES[k].search(s), 12000, [])));
     // Selang-seling antar-sumber supaya hasil teratas tiap sumber muncul duluan.
     const out = [];
+    const late = keys.indexOf('sh');
+    const tail = late >= 0 && Date.now() - shSilent < 60 * MIN ? res.splice(late, 1)[0] : [];
     for (let i = 0; i < 40; i++) for (const r of res) if (r[i]) out.push(r[i]);
-    return out;
+    return remember([...out, ...tail]);
   });
 }
 
@@ -444,13 +466,17 @@ export async function home() {
       quiet(kakalot.browse({ order: 'popular' }), 12000, []),
       quiet(shinigami.browse({ order: 'popular' }), 8000, []),
     ]);
-    return { popular: shPopular.length ? shPopular : popular, komikuPopular: popular, latest, manhwa, webtoons, english };
+    // Komiku didahulukan: babnya selalu lengkap, sedangkan daftar bab Shinigami sering tidak dijawab.
+    [popular, latest, manhwa, webtoons, english, shPopular].forEach(remember);
+    return { popular: popular.length ? popular : shPopular, komikuPopular: popular, latest, manhwa, webtoons, english };
   });
 }
 
 export async function detail(id) {
   const { src, raw } = route(id);
-  return cached('d:' + id, 15 * MIN, () => src.detail(raw));
+  const d = await cached('d:' + id, 15 * MIN, () => src.detail(raw));
+  const spare = listed.get(id);
+  return spare && spare !== d.cover ? { ...d, cover: d.cover ?? spare, coverAlt: spare } : d;
 }
 
 export async function pages(id) {

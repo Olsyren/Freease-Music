@@ -35,9 +35,12 @@ describe('100% tanpa iklan', () => {
   });
 
   it('sandbox iframe benar-benar dipakai & tidak melonggarkan pop-up/unduhan', () => {
-    const w = readFileSync('src/stream/pages/Watch.tsx', 'utf8');
+    const w = readFileSync('src/stream/Player.tsx', 'utf8');
     const v = w.match(/const SANDBOX = '([^']*)'/)?.[1] ?? '';
     expect(v.split(/\s+/).sort()).toEqual(['allow-presentation', 'allow-same-origin', 'allow-scripts']);
-    expect((w.match(/<iframe/g) ?? []).length).toBe((w.match(/<iframe[^>]*sandbox=\{SANDBOX\}/g) ?? []).length);
+    expect((w.match(/<iframe/g) ?? []).length).toBe(1);
+    expect((w.match(/<iframe[^>]*sandbox=\{SANDBOX\}/g) ?? []).length).toBe(1);
+    // Iframe lain di halaman Stream mana pun harus lewat pemutar itu.
+    for (const f of readdirSync('src/stream', { recursive: true }) as string[]) if (/\.tsx$/.test(f) && f !== 'Player.tsx') expect(readFileSync(`src/stream/${f}`, 'utf8')).not.toMatch(/<iframe/);
   });
 });

@@ -1,7 +1,7 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   ChevronDown, ChevronUp, Clapperboard, Heart, Home, Library, ListMusic, Maximize, Maximize2, Mic, Music2, PictureInPicture2, ScrollText, MicVocal, MoreHorizontal, Repeat, Repeat1, Search, Shuffle,
-  SkipBack, SkipForward, Timer, Volume1, Volume2, VolumeX, X,
+  SkipBack, SkipForward, ThumbsDown, Timer, Volume1, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { art } from '../lib/api';
@@ -10,18 +10,19 @@ import { useLibrary, usePosition } from '../lib/hooks';
 import { toast } from '../lib/toast';
 import { isLocalFile } from '../lib/types';
 import {
-  cycleRepeat, media, next, prev, seek, setKaraoke, setSleep, setSpeed, setVolume, toggleShuffle, usePlayer, videoHost,
+  cycleRepeat, next, prev, seek, setKaraoke, setSleep, setSpeed, setVolume, toggleShuffle, usePlayer, videoHost,
 } from '../player/player';
 import { toggleFloatingLyrics, useLiveLyrics } from '../player/liveLyrics';
 import { enterFullscreen, setVideoMode, targetHeight, useVideo } from '../player/video';
 import { useSettings } from '../lib/settings';
-import { LyricsView } from './Lyrics';
+import { LyricsCard, LyricsView } from './Lyrics';
 import { QueueList } from './Queue';
 import { Artwork, PlayPause, Seekbar, Sheet, Slider } from './ui';
 import { useUi } from './uiState';
 import { VideoSlot } from './VideoSlot';
 import { WatchView } from './Watch';
 import { Switcher } from '../stream/Switcher';
+import { markBored } from './Menus';
 import '../stream/stream.css';
 
 const NAV = [
@@ -97,18 +98,30 @@ function LikeButton({ size = 20 }: { size?: number }) {
   );
 }
 
+/** Jempol-bawah "Bosan": lewati lagu ini dan jangan putar otomatis selama 60 hari. */
+export function BoredButton({ size = 20 }: { size?: number }) {
+  const song = usePlayer((s) => s.queue[s.index]);
+  if (!song || isLocalFile(song.id)) return null;
+  return (
+    <button className="icon-btn" aria-label="Bosan, lewati" title="Bosan — lewati & jangan putar otomatis 60 hari" onClick={() => markBored(song)}>
+      <ThumbsDown size={size} />
+    </button>
+  );
+}
+
 export function MiniPlayer() {
   const song = usePlayer((s) => s.queue[s.index]);
   const duration = usePlayer((s) => s.duration);
+  const waiting = usePlayer((s) => !!s.waiting);
   const pos = usePosition(1000);
   const set = useUi((s) => s.set);
   if (!song) return null;
   return (
-    <div className="mini" onClick={() => set({ nowPlaying: true })} role="button" aria-label="Buka pemutar">
+    <div className="mini" onClick={() => set({ nowPlaying: true })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && set({ nowPlaying: true })} aria-label="Buka pemutar">
       <Artwork src={art(song)} />
       <div className="meta">
         <div className="title ellipsis" style={{ fontSize: 14 }}>{song.title}</div>
-        <div className="sub ellipsis">{song.artist}</div>
+        <div className="sub ellipsis">{waiting ? 'Menunggu sambungan…' : song.artist}</div>
       </div>
       <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center' }}>
         <LikeButton />
@@ -168,6 +181,7 @@ export function PlayerBar() {
               <div className="sub ellipsis" style={{ cursor: song.artistId ? 'pointer' : undefined }} onClick={() => song.artistId && nav(`/artist/${song.artistId}`)}>{song.artist}</div>
             </div>
             <LikeButton size={18} />
+            <BoredButton size={18} />
           </>
         )}
       </div>
@@ -245,9 +259,10 @@ export function NowPlaying() {
   const from = usePlayer((s) => s.from);
   const duration = usePlayer((s) => s.duration);
   const mode = usePlayer((s) => s.mode);
-  const hasVideo = usePlayer((s) => s.hasVideo);
   const karaoke = usePlayer((s) => s.karaoke);
   const videoMode = useSettings((s) => s.videoMode);
+  const dynamicColor = useSettings((s) => s.dynamicColor);
+  const lyricsCard = useSettings((s) => s.showLyricsCard);
   const video = useVideo();
   const pos = usePosition();
   const [more, setMore] = useState(false);
@@ -255,7 +270,7 @@ export function NowPlaying() {
   const nav = useNavigate();
   useEffect(() => {
     if (!ui.nowPlaying) return;
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && ui.set({ nowPlaying: false });
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.scrim') && ui.set({ nowPlaying: false });
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [ui.nowPlaying]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -266,15 +281,14 @@ export function NowPlaying() {
   if (song.yt) return <WatchView close={close} />;
   const mobileTab = ui.npTab;
   const big = art(song, true);
-  const companion = video.active && video.ready;
-  const showVideo = companion || (hasVideo && media.videoWidth > 0);
+  const showVideo = video.active && video.ready;
   const canVideo = mode === 'stream' && !isLocalFile(song.id);
   return (
     <div className={`np ${showVideo && !mobileTab ? 'theater' : ''}`} role="dialog" aria-label="Sedang diputar">
-      <div className="np-bg" style={{ backgroundImage: big ? `url("${big}")` : undefined }} />
+      {dynamicColor && <div className="np-bg" style={{ backgroundImage: big ? `url("${big}")` : undefined }} />}
       <div className="np-top">
         <button className="icon-btn" aria-label="Tutup" onClick={close}><ChevronDown size={26} /></button>
-        <div className="from">{from ? <>DIPUTAR DARI<br /><b style={{ color: 'var(--text)' }}>{from}</b></> : 'SEDANG DIPUTAR'}</div>
+        <div className="from">{from ? <>DIPUTAR DARI{' '}<br /><b style={{ color: 'var(--text)' }}>{from}</b></> : 'SEDANG DIPUTAR'}</div>
         <button className="icon-btn" aria-label="Lainnya" onClick={() => setMore(true)}><MoreHorizontal size={22} /></button>
       </div>
       <div className="np-body">
@@ -299,7 +313,7 @@ export function NowPlaying() {
               <div className="np-art">
                 {showVideo ? <VideoSlot host={videoHost} className="np-video" /> : (
                   <div style={{ position: 'relative' }}>
-                    <Artwork src={big} />
+                    <Artwork src={big} style={{ background: `#1c1c26 url("${art(song) ?? ''}") center / cover` }} />
                     {video.active && !video.ready && <div className="sub" style={{ position: 'absolute', left: 0, right: 0, bottom: -26, textAlign: 'center' }}>Memuat video…</div>}
                   </div>
                 )}
@@ -311,6 +325,7 @@ export function NowPlaying() {
               <div className="t ellipsis">{song.title}</div>
               <div className="sub ellipsis" style={{ fontSize: 15, cursor: song.artistId ? 'pointer' : undefined }} onClick={() => { if (song.artistId) { close(); nav(`/artist/${song.artistId}`); } }}>{song.artist}</div>
             </div>
+            <BoredButton size={22} />
             <LikeButton size={24} />
           </div>
           <div style={{ marginTop: 14 }}><Seekbar pos={pos} duration={duration} onSeek={seek} /></div>
@@ -330,6 +345,7 @@ export function NowPlaying() {
             </div>
             <button className="icon-btn" aria-label="Kecepatan & timer" onClick={() => setMore(true)}><Timer size={20} /></button>
           </div>
+          {lyricsCard && !mobileTab && <LyricsCard song={song} onOpen={() => ui.set({ npTab: 'lyrics' })} />}
           {karaoke && <div className="sub" style={{ textAlign: 'center', marginTop: 8, color: 'var(--a)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}><MicVocal size={16} />Mode Karaoke aktif (beta — belum sempurna)</div>}
         </div>
         <div className="np-side">

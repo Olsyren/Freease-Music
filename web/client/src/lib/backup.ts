@@ -26,6 +26,8 @@ export async function exportBackup(): Promise<string> {
     artists: artists.map((a) => ({ url: channelUrl(a.id), name: a.name, thumbnail: a.thumbnail ?? null })),
     historySongs: historySongs.map(toJson),
     history: events.map((e) => [e.songId, e.timestamp, e.playedMs]),
+    // Lagu "Bosan" (jempol bawah); app yang belum mengenalnya mengabaikan kolom ini.
+    disliked: (await db.skippedSongs()).map((e) => ({ id: e.id, title: e.title, artist: e.artist, thumbnail: e.thumbnail ?? null, at: e.at, until: e.until })),
   });
 }
 
@@ -34,7 +36,8 @@ export async function importBackup(text: string) {
   let root: any;
   try { root = JSON.parse(text); } catch { throw new Error('Berkas bukan cadangan Freease'); }
   if (root?.format !== 'freease-backup') throw new Error('Berkas bukan cadangan Freease');
-  if (!(root.version >= 1 && root.version <= 2)) throw new Error('Versi cadangan tidak didukung');
+  // Versi apa pun ≥ 1 diterima: kolom yang tidak dikenal dilewati, jadi cadangan dari app lama/baru tetap bisa dipulihkan.
+  if (!(Number(root.version) >= 1)) throw new Error('Berkas cadangan rusak (tanpa nomor versi)');
   const d = await db.db();
   let liked = 0, playlists = 0, plays = 0, artists = 0;
   for (const o of root.liked ?? []) {
@@ -75,6 +78,10 @@ export async function importBackup(text: string) {
   const last = new Map<string, number>();
   for (const h of root.history ?? []) if (Array.isArray(h)) last.set(String(h[0]), Math.max(last.get(String(h[0])) || 0, Number(h[1])));
   for (const [id, at] of last) { const s = await d.get('songs', id); if (s && (!s.lastPlayedAt || s.lastPlayedAt < at)) await d.put('songs', { ...s, lastPlayedAt: at }); }
+  for (const o of root.disliked ?? []) {
+    if (!o?.id || !(Number(o.until) > Date.now()) || (await db.isSkipped(String(o.id)))) continue;
+    await d.put('skip', { id: String(o.id), title: String(o.title ?? ''), artist: String(o.artist ?? ''), thumbnail: o.thumbnail ?? null, at: Number(o.at) || Date.now(), until: Number(o.until) });
+  }
   db.notifyChanged();
   return { liked, playlists, artists, plays };
 }

@@ -48,7 +48,7 @@ setInterval(() => {
 
 // Saat lagu panjang yang pernah diputar dimuat lagi → lompat ke posisi terakhir.
 usePlayer.subscribe((s, p) => {
-  if (s.index === p.index && s.queue === p.queue) return;
+  if (s.loadSeq === p.loadSeq) return;
   const cur = s.queue[s.index];
   pendingFor = cur && useSettings.getState().resumeLong ? cur.id : '';
 });

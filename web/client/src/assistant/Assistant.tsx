@@ -159,6 +159,8 @@ async function playMood(mood: MoodKind, more: boolean): Promise<Reply> {
 // ---------------------------------------------------------------- suara jawaban
 let voiceList: string[] = [];
 export function setVoiceClips(list: string[]) { voiceList = list; }
+/** Rekaman suara Dev ada di server? Kalau tidak, jawaban memakai suara browser. */
+export const hasDevVoice = () => voiceList.length > 0;
 const clipAudio = new Audio();
 
 function speak(r: Reply, done: () => void) {
@@ -201,12 +203,12 @@ export function AssistantPanel() {
   const [typed, setTyped] = useState('');
   const rec = useRef<any>(null);
   const closeT = useRef<number>();
-  const duck = useRef<number | null>(null);
   const wake = ui.assistantWake;
 
   const close = useCallback(() => { ui.set({ assistant: false, assistantWake: false, assistantInitial: '' }); }, [ui]);
 
   const handle = useCallback(async (text: string) => {
+    P.setDucked(false);
     const cmd = parse(text, wake);
     if (!cmd) {
       const r: Reply = { text: 'Sorry bro, gua belum ngerti. Coba bilang "putar" terus judul lagunya.', clip: 'not_found', ok: false };
@@ -217,7 +219,6 @@ export function AssistantPanel() {
     setState({ kind: 'working', said: text });
     const r = await exec(cmd).catch((e) => ({ text: `Ada masalah: ${e.message}`, clip: 'not_found', ok: false } as Reply));
     setState({ kind: 'answer', said: text, reply: r.text });
-    restoreVolume();
     speak(r, () => {});
     if (cmd.type !== 'help' && cmd.type !== 'whatsPlaying' && cmd.type !== 'summary') {
       const nav = cmd.type === 'open' || cmd.type === 'openPlaylist' || cmd.type === 'openArtist' || cmd.type === 'back';
@@ -225,9 +226,7 @@ export function AssistantPanel() {
     }
   }, [exec, wake, close]);
 
-  const restoreVolume = () => {
-    if (duck.current != null) { P.setVolume(duck.current); duck.current = null; }
-  };
+  const restoreVolume = () => P.setDucked(false);
 
   const listen = useCallback(() => {
     window.clearTimeout(closeT.current);
@@ -252,7 +251,7 @@ export function AssistantPanel() {
     };
     r.onend = () => { if (final.trim()) handle(final.trim()); else restoreVolume(); };
     // Musik dikecilkan selama mendengarkan.
-    if (duck.current == null && P.usePlayer.getState().playing) { duck.current = P.usePlayer.getState().volume; P.setVolume(duck.current * 0.2); }
+    P.setDucked(true);
     setState({ kind: 'listening', partial: '' });
     try { r.start(); rec.current = r; } catch { /* sudah berjalan */ }
   }, [handle]);

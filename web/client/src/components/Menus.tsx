@@ -1,20 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download, Heart, ListEnd, ListPlus, ListStart, Mic2, Plus, Radio, Share2, Trash2, User, Check } from 'lucide-react';
+import { Download, Heart, ListEnd, ListPlus, ListStart, Mic2, Plus, Radio, Share2, ThumbsDown, Trash2, User, Check } from 'lucide-react';
 import { api, art } from '../lib/api';
 import * as db from '../lib/db';
 import { useLibrary } from '../lib/hooks';
 import { toast, useToast } from '../lib/toast';
 import { isLocalFile, type Song } from '../lib/types';
-import { addToQueue, download, play, playNext, setKaraoke } from '../player/player';
+import { addToQueue, dislike, download, play, playNext, setKaraoke } from '../player/player';
 import { Artwork, Sheet } from './ui';
 import { useUi } from './uiState';
 
 export async function startRadio(s: Song) {
   toast('Menyiapkan radio…');
   try {
-    const more = await api.related(s.id);
-    play([s, ...more.filter((x) => x.id !== s.id)], 0, `Radio ${s.title}`);
+    const [more, ok] = await Promise.all([api.related(s.id), db.skipFilter()]);
+    play([s, ...more.filter((x) => x.id !== s.id && ok(x.id))], 0, `Radio ${s.title}`);
   } catch {
     play([s], 0, 'Radio');
   }
@@ -62,6 +62,7 @@ export function SongMenu() {
       {!local && (downloaded
         ? item(<Trash2 size={20} />, 'Hapus unduhan', () => db.deleteDownload(song.id).then(() => toast('Unduhan dihapus')))
         : item(<Download size={20} />, 'Unduh (dengar offline)', async () => { toast(`Mengunduh "${song.title}"…`); if (await download(song)) toast(`"${song.title}" siap didengar offline`); }))}
+      {!local && item(<ThumbsDown size={20} />, `Bosan — jangan putar dulu (${db.SKIP_DAYS} hari)`, () => markBored(song))}
       {song.artistId && item(<User size={20} />, 'Lihat artis', () => nav(`/artist/${song.artistId}`))}
       {!local && item(<Share2 size={20} />, 'Bagikan', () => share(song))}
     </Sheet>
@@ -100,13 +101,27 @@ export function AddToPlaylistSheet() {
 
 export function Toast() {
   const message = useToast((s) => s.message);
+  const action = useToast((s) => s.action);
   const key = useToast((s) => s.key);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     if (!message) return;
     setVisible(true);
-    const t = setTimeout(() => setVisible(false), 2800);
+    const t = setTimeout(() => setVisible(false), action ? 6000 : 2800);
     return () => clearTimeout(t);
-  }, [key, message]);
-  return visible && message ? <div className="toast" key={key} role="status">{message}</div> : null;
+  }, [key, message, action]);
+  if (!visible || !message) return null;
+  return (
+    <div className={`toast ${action ? 'has-action' : ''}`} key={key} role="status">
+      {message}
+      {action && <button className="toast-action" onClick={() => { setVisible(false); action.run(); }}>{action.label}</button>}
+    </div>
+  );
+}
+
+/** Tombol jempol-bawah "Bosan": lagu tidak diputar otomatis & tidak disarankan selama 60 hari. */
+export function markBored(song: Song) {
+  void dislike(song).then(() => toast(`"${song.title}" tidak akan diputar otomatis selama ${db.SKIP_DAYS} hari`, {
+    label: 'Batalkan', run: () => void db.setSkipped(song, false).then(() => toast('Dibatalkan')),
+  }));
 }

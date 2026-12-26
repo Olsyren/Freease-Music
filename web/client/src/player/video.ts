@@ -6,7 +6,7 @@ import { api } from '../lib/api';
 import { useSettings } from '../lib/settings';
 import { toast } from '../lib/toast';
 import { isLocalFile } from '../lib/types';
-import { currentSong, media, usePlayer, videoHost } from './player';
+import { currentSong, localVideoUrl, media, usePlayer, videoHost } from './player';
 
 export const useVideo = create<{ active: boolean; ready: boolean; height: number; heights: number[] }>(() => ({
   active: false, ready: false, height: 0, heights: [],
@@ -39,13 +39,17 @@ function autoHeight(): number {
 export const targetHeight = () => useSettings.getState().videoQuality || autoHeight();
 
 let failedFor = '';
+let retries = 0;
+let retryTimer = 0;
 
 function wanted(): boolean {
   const s = currentSong();
+  if (localVideoUrl()) return failedFor !== s?.id;
   return !!s && useSettings.getState().videoMode && usePlayer.getState().mode === 'stream' && !isLocalFile(s.id) && failedFor !== s.id;
 }
 
 function stop() {
+  clearTimeout(retryTimer);
   if (vmedia.dataset.url) {
     vmedia.pause();
     vmedia.removeAttribute('src');
@@ -60,13 +64,14 @@ export function syncVideo() {
   const s = currentSong();
   if (!s || !wanted()) { stop(); return; }
   const h = targetHeight();
-  const url = api.videoUrl(s.id, h, CODECS);
+  const local = localVideoUrl();
+  const url = local ?? api.videoUrl(s.id, h, CODECS);
   if (vmedia.dataset.url !== url) {
     const keep = vmedia.dataset.url?.includes(`/video/${encodeURIComponent(s.id)}?`); // ganti kualitas lagu yang sama
     vmedia.dataset.url = url;
     vmedia.src = url;
     useVideo.setState({ active: true, ready: keep ? useVideo.getState().ready : false, height: h, ...(keep ? {} : { heights: [] }) });
-    if (!keep) api.formats(s.id, CODECS).then((f) => { if (currentSong()?.id === s.id) useVideo.setState({ heights: f.heights }); }).catch(() => {});
+    if (!keep && !local) api.formats(s.id, CODECS).then((f) => { if (currentSong()?.id === s.id) useVideo.setState({ heights: f.heights }); }).catch(() => {});
   }
   align(true);
 }
@@ -94,12 +99,20 @@ function align(force = false) {
 }
 
 vmedia.addEventListener('loadedmetadata', () => {
+  if (!vmedia.videoWidth) { failedFor = currentSong()?.id ?? ''; stop(); return; } // berkasnya cuma berisi suara
   videoHost.classList.add('with-companion');
   useVideo.setState({ ready: true });
   align(true);
 });
 vmedia.addEventListener('error', () => {
-  if (!vmedia.dataset.url) return;
+  const url = vmedia.dataset.url;
+  if (!url) return;
+  // Gangguan jaringan sesaat: coba lagi dua kali sebelum menyerah untuk lagu ini.
+  if (retries < 2 && !localVideoUrl()) {
+    clearTimeout(retryTimer);
+    retryTimer = window.setTimeout(() => { if (vmedia.dataset.url === url) vmedia.src = url; }, 1000 * ++retries);
+    return;
+  }
   failedFor = currentSong()?.id ?? '';
   toast('Video tidak tersedia untuk lagu ini — memutar audio saja');
   stop();
@@ -111,10 +124,9 @@ document.addEventListener('visibilitychange', () => align(!document.hidden));
 setInterval(() => { if (useVideo.getState().ready && !media.paused) align(); }, 500);
 
 usePlayer.subscribe((s, p) => {
-  if (s.index !== p.index || s.queue !== p.queue || s.mode !== p.mode) {
-    if (s.queue[s.index]?.id !== p.queue[p.index]?.id) failedFor = '';
-    syncVideo();
-  }
+  // Bukan `queue`: antrean yang bertambah (radio) tidak boleh mengganggu video yang sedang jalan.
+  if (s.loadSeq !== p.loadSeq) { failedFor = ''; retries = 0; }
+  if (s.loadSeq !== p.loadSeq || s.srcSeq !== p.srcSeq) syncVideo();
 });
 useSettings.subscribe((s, p) => {
   if (s.videoMode !== p.videoMode || s.videoQuality !== p.videoQuality) syncVideo();
@@ -130,13 +142,11 @@ type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 export async function enterFullscreen(host: HTMLElement) {
   if (document.fullscreenElement) { await document.exitFullscreen().catch(() => {}); return; }
   if (!host.requestFullscreen) {
-    const v = (vmedia.dataset.url ? vmedia : media) as WebkitVideo;
-    v.webkitEnterFullscreen?.();
+    (vmedia as WebkitVideo).webkitEnterFullscreen?.();
     return;
   }
   try { await host.requestFullscreen({ navigationUI: 'hide' }); } catch { return; }
-  const v = vmedia.dataset.url ? vmedia : media;
-  const portrait = v.videoWidth > 0 && v.videoHeight > v.videoWidth; // video vertikal (mis. Shorts) tetap tegak
+  const portrait = vmedia.videoWidth > 0 && vmedia.videoHeight > vmedia.videoWidth; // video vertikal (mis. Shorts) tetap tegak
   try { await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.(portrait ? 'portrait' : 'landscape'); } catch { /* desktop / tidak didukung */ }
 }
 document.addEventListener('fullscreenchange', () => {

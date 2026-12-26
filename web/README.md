@@ -15,12 +15,12 @@ aplikasi.
 ## Freease Stream
 
 **Anime**
-- Sumbernya Animekompi dan Otakudesu, jadi episode baru biasanya udah ada di hari yang sama
+- Sumbernya Animekompi, Oploverz, dan Otakudesu, jadi episode baru biasanya udah ada di hari yang sama
 - Jelajah per genre, status, dan urutan, plus jadwal rilis per hari dalam WIB
 - Kalau server di satu sumber lagi kosong, ada tombol buat pindah ke judul yang sama di sumber lain
 
 **Donghua**
-- Punya menu sendiri, sumbernya Anichin dan Animekompi
+- Punya menu sendiri, sumbernya Anichin, Raja Donghua, dan Animekompi
 - Banyak episode yang tersedia sampai 1080p
 
 **Komik**
@@ -79,6 +79,7 @@ Kalau di VPS-mu udah ada web lain dengan reverse proxy sendiri (misalnya Caddy a
 `sudo bash install-systemd.sh` aja. Freease dipasang sebagai layanan systemd di `127.0.0.1:8080` tanpa Docker,
 jadi aturan firewall kamu nggak keganggu. Tinggal arahkan reverse proxy ke alamat itu. Sebelum menjalankannya,
 build dulu tampilannya (`cd client && npm ci && npm run build`). Kata sandinya ada di `/opt/freease/.env`.
+Mau dibuka buat umum tanpa kata sandi? Jalankan `FREEASE_PUBLIC=1 ./install-systemd.sh`.
 
 - Ganti kata sandi: `sudo bash ganti-password.sh` (versi Docker)
 - Update ke versi terbaru: `sudo bash update.sh` (versi Docker), atau `git pull`, build `client` lagi, lalu
@@ -103,7 +104,7 @@ Semua diatur lewat `.env` (contohnya di `.env.example`).
 | `YTDLP_PATH` / `YTDLP_CONCURRENCY` | Lokasi yt-dlp dan jumlah proses yang boleh jalan bareng |
 | `FS_OTAKUDESU_URL` / `FS_ANICHIN_URL` | Alamat Otakudesu dan Anichin kalau domainnya pindah |
 | `DOMAIN` | Domain buat HTTPS otomatis (dipakai `install.sh`) |
-| `RATE_LIMIT_PER_MIN` | Batas permintaan per IP per menit (bawaan 600) |
+| `RATE_LIMIT_PER_MIN` | Batas permintaan API per IP per menit (bawaan 600); gambar dan potongan video 10×, berkas aplikasi 5× |
 
 ## Kalau YouTube blokir IP VPS
 

@@ -2,7 +2,7 @@
 // Vidara (API stream), Dailymotion (metadata), D-Tube. Daftar putarnya dibuka di sini lalu diputar lewat proxy HLS
 // Freease (tanpa iklan, tanpa iframe). Tiap hasil diperiksa: master m3u8 harus benar-benar terbaca.
 import { fetchText, decodeEntities, UA_DESKTOP } from './net.js';
-import { hlsUrl, mediaUrl } from './media.js';
+import { dropEmptyVariants, hlsUrl, mediaUrl } from './media.js';
 
 /** Buka JS terkemas `eval(function(p,a,c,k,e,d)…)` (Dean Edwards packer). */
 export function unpack(src) {
@@ -20,12 +20,31 @@ export function unpack(src) {
 const origin = (u) => { try { return new URL(u).origin + '/'; } catch { return ''; } };
 
 /** Periksa master/daftar m3u8 lalu jadikan sumber `hls`; kualitas = resolusi tertinggi di master. */
-async function hlsSource(m3u8, referer, label, quality) {
+export async function hlsSource(m3u8, referer, label, quality) {
   const { text } = await fetchText(m3u8, { ua: UA_DESKTOP, timeout: 12000, headers: { referer, origin: referer.replace(/\/$/, '') } });
   if (!text.trimStart().startsWith('#EXTM3U')) return [];
-  const heights = [...text.matchAll(/RESOLUTION=\d+x(\d+)/g)].map((m) => Number(m[1]));
-  const q = heights.length ? `${Math.max(...heights)}p` : quality;
-  return [{ label, quality: q, type: 'hls', url: hlsUrl(m3u8, referer) }];
+  return [hlsEntry(text, m3u8, referer, label, quality)];
+}
+
+/** Video layar lebar (1920×804) tetap disebut 1080p: tingkatnya dari lebar, bukan cuma tingginya. */
+export function tier(w, h) {
+  const n = w < h ? w : Math.max(h, (w * 9) / 16);
+  return [2160, 1440, 1080, 720, 480, 360, 240, 144].reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
+}
+
+/** Daftar putar berisi beberapa resolusi = kualitasnya menyesuaikan sinyal penonton sendiri (`heights`). */
+function hlsEntry(text, m3u8, referer, label, quality) {
+  const heights = [...new Set([...dropEmptyVariants(text).matchAll(/RESOLUTION=(\d+)x(\d+)/g)].map((m) => tier(Number(m[1]), Number(m[2]))))].sort((a, b) => b - a);
+  const q = heights.length ? `${heights[0]}p` : quality;
+  return { label, quality: q, type: 'hls', url: hlsUrl(m3u8, referer), ...(heights.length > 1 ? { heights } : {}) };
+}
+
+/** Filedon: berkasnya di atribut data-page (tautan bertanda tangan, berlaku 1 jam). */
+export async function filedon(url, label, quality, referer = 'https://filedon.co/') {
+  const { text } = await fetchText(url.replace('/view/', '/embed/'), { ua: UA_DESKTOP, timeout: 12000, headers: { referer } });
+  const data = decodeEntities(text.match(/data-page="([^"]+)"/)?.[1] ?? '').replace(/\\\//g, '/');
+  const file = data.match(/"url":"(https:\/\/[^"]+\.(?:mp4|mkv|webm)\?[^"]+)"/)?.[1] ?? data.match(/"url":"(https:\/\/[^"]+\.mp4)"/)?.[1];
+  return file ? [{ label, quality, type: 'mp4', url: mediaUrl(file.replace(/\\u0026/g, '&')) }] : [];
 }
 
 /** Halaman pemutar jwplayer biasa: m3u8 terlihat langsung, atau tersembunyi di JS terkemas. */

@@ -3,6 +3,7 @@ import { Languages, Minus, Plus, RotateCcw } from 'lucide-react';
 import { api } from '../lib/api';
 import * as db from '../lib/db';
 import { useSettings } from '../lib/settings';
+import { romanize } from '../lib/romanize';
 import { cachedLyrics, lineAt, loadLyrics, parseLrc, setLyricsOffset, useLyricsOffset, type LrcLine, type LyricsData } from '../lib/lyrics';
 import type { Song } from '../lib/types';
 import { usePosition } from '../lib/hooks';
@@ -35,6 +36,8 @@ export function LyricsView({ song, compact }: { song: Song; compact?: boolean })
   const pos = usePosition(200);
   const offset = useLyricsOffset((o) => o.map[song.id] ?? 0);
   const trOn = useSettings((x) => x.lyricsTranslate);
+  const latinOn = useSettings((x) => x.romanizeLyrics);
+  const latin = useMemo(() => (latinOn ? lines.map((l) => romanize(l.text)) : []), [lines, latinOn]);
   const setSettings = useSettings((x) => x.set);
   const tr = useLyricsTranslation(song.id, lines, trOn);
   const active = useMemo(() => lineAt(lines, pos - offset), [lines, pos, offset]);
@@ -59,6 +62,7 @@ export function LyricsView({ song, compact }: { song: Song; compact?: boolean })
       {lines.map((l, i) => (
         <p key={i} data-i={i} className={`line ${i === active ? 'on' : i < active ? 'past' : ''}`} onClick={() => { userScroll.current = 0; seek(l.t + offset); }}>
           {l.text && l.text !== '♪' ? l.text : '• • •'}
+          {latin[i] && <span className="tr latin">{latin[i]}</span>}
           {tr.lines?.[i] && <span className="tr">{tr.lines[i]}</span>}
         </p>
       ))}
@@ -70,6 +74,23 @@ export function LyricsView({ song, compact }: { song: Song; compact?: boolean })
       </div>
       <LyricsSync id={song.id} offset={offset} diff={data.durationDiff ?? 0} source={data.source} />
     </div>
+  );
+}
+
+/** Kartu lirik kecil di layar pemutar HP: baris yang sedang dinyanyikan dan baris berikutnya. */
+export function LyricsCard({ song, onOpen }: { song: Song; onOpen: () => void }) {
+  const { data } = useLyrics(song);
+  const lines = useMemo(() => (data?.synced ? parseLrc(data.synced) : []), [data?.synced]);
+  const pos = usePosition(300);
+  const offset = useLyricsOffset((o) => o.map[song.id] ?? 0);
+  if (!lines.length) return null;
+  const at = lineAt(lines, pos - offset);
+  const text = (i: number) => (lines[i]?.text && lines[i].text !== '♪' ? lines[i].text : '• • •');
+  return (
+    <button className="np-lyric np-tabs-mobile" aria-label="Buka lirik" onClick={onOpen}>
+      <b className="ellipsis">{text(Math.max(0, at))}</b>
+      <span className="ellipsis">{at + 1 < lines.length ? text(Math.max(0, at) + 1) : ''}</span>
+    </button>
   );
 }
 

@@ -21,31 +21,42 @@ export interface Anime {
 export interface ReleaseItem extends Anime { episode: string; date: string | null; day: string | null }
 export interface LatestEpisode extends Anime { episode: string; episodeId: string; at: string | null }
 export interface EpisodeRef { id: string; number: string; title: string; at?: string | null; views?: number | null }
-export interface AnimeDetail extends Anime { altTitles: string | null; episodes: EpisodeRef[]; batch: { label: string; url: string; resolution: string | null }[] }
+/** `locked` = jumlah episode berbayar di situs sumbernya, tidak ditampilkan. */
+export interface AnimeDetail extends Anime { altTitles: string | null; locked?: number; episodes: EpisodeRef[]; batch: { label: string; url: string; resolution: string | null }[] }
 /** `mp4`/`hls` diputar pemutar Freease sendiri; `embed` = pemutar situs lain di iframe ber-sandbox (cadangan). */
-export interface VideoSource { label: string; quality: string; type: 'mp4' | 'hls' | 'embed'; url: string; fallback?: string; from?: string }
+export interface Subtitle { url: string; lang: string; label: string }
+/** `ok` = server Freease sudah memastikan tautannya jalan; `heights` = resolusi yang tersedia di satu daftar putar HLS. */
+export interface VideoSource {
+  label: string; quality: string; type: 'mp4' | 'hls' | 'embed'; url: string; from?: string;
+  ok?: boolean; heights?: number[]; subs?: Subtitle[];
+}
 /** Episode bernomor sama di sumber lain, beserta server videonya. */
 export interface EpisodeElsewhere { source: string; animeId: string; episodeId: string; sources: VideoSource[] }
 export interface EpisodeData {
   id: string; number: string; title: string; anime: Anime | null;
   prev: { id: string; number: string } | null; next: { id: string; number: string } | null;
-  sources: VideoSource[]; unsupported: number; downloads: { label: string; resolution: string | null; url: string }[]; episodes: EpisodeRef[];
+  sources: VideoSource[];
+  /** Masih ada server yang sedang dibuka; minta lagi dengan `all`. */
+  more?: boolean; downloads: { label: string; resolution: string | null; url: string }[]; episodes: EpisodeRef[];
 }
 export interface AnimeHome {
   featured: Anime[]; latest: LatestEpisode[]; trending: Anime[]; weekly: Anime[]; monthly: Anime[]; allTime: Anime[]; ongoing: Anime[]; completed: Anime[]; movies: Anime[];
   od?: { latest: ReleaseItem[]; completed: ReleaseItem[] };
+  op?: { latest: LatestEpisode[]; popular: Anime[] };
 }
 /** Beranda Donghua: `latest` = episode baru (episodeId terisi). */
 export interface DonghuaHome {
-  latest: (ReleaseItem & { episodeId: string | null })[]; recommended: Anime[]; popular: Anime[]; ongoing: Anime[]; completed: Anime[]; animekompi: Anime[];
+  latest: (ReleaseItem & { episodeId: string | null })[]; recommended: Anime[]; popular: Anime[]; ongoing: Anime[]; completed: Anime[]; animekompi: Anime[]; raja?: Anime[];
 }
 export interface ScheduleDay { day: string; items: { id: string; title: string; cover: string | null; episode: string; time: string | null; source?: string }[] }
 
 export interface Manga { id: string; title: string; cover: string | null; type?: string | null; latest?: string | null; source: string; lang: 'id' | 'en'; author?: string | null; altTitles?: string[] }
 export interface Chapter { id: string; number: string | null; title: string | null; at: number | null }
-export interface MangaDetail extends Manga { description: string; genres: string[]; status: string | null; chapters: Chapter[]; partial?: boolean }
+export interface MangaDetail extends Manga { description: string; genres: string[]; status: string | null; chapters: Chapter[]; partial?: boolean; mute?: boolean; coverAlt?: string }
 export interface MangaHome { popular: Manga[]; komikuPopular: Manga[]; latest: Manga[]; manhwa: Manga[]; webtoons: Manga[]; english: Manga[] }
 export interface MangaSource { key: string; name: string; lang: 'id' | 'en' }
+
+const ahead = new Map<string, { at: number; data: Promise<EpisodeData> }>();
 
 export const fs = {
   animeHome: (s?: AbortSignal) => get<AnimeHome>('/api/fs/anime/home', s),
@@ -61,7 +72,20 @@ export const fs = {
     get<Anime[]>(`/api/fs/anime/alternatives?id=${q(a.id)}&title=${q(a.title)}${a.altTitles ? `&alt=${q(a.altTitles.split(/[,;]/)[0].trim())}` : ''}`, s),
   schedule: (kind?: 'donghua', s?: AbortSignal) => get<ScheduleDay[]>(`/api/fs/anime/schedule${kind ? `?kind=${kind}` : ''}`, s),
   anime: (id: string, s?: AbortSignal) => get<AnimeDetail>(`/api/fs/anime/${q(id)}`, s),
-  episode: (id: string, s?: AbortSignal) => get<EpisodeData>(`/api/fs/episode/${q(id)}`, s),
+  /** `fresh` = tautan lama mati, buka ulang dari sumbernya; `all` = tunggu semua server. */
+  episode: (id: string, s?: AbortSignal, how?: 'fresh' | 'all'): Promise<EpisodeData> => {
+    const early = how ? undefined : ahead.get(id);
+    if (early && Date.now() - early.at < 10 * 60_000) { ahead.delete(id); return early.data.catch(() => fs.episode(id, s)); }
+    return get<EpisodeData>(`/api/fs/episode/${q(id)}${how ? `?${how}=1` : ''}`, s);
+  },
+  /** Siapkan episode berikutnya menjelang akhir, supaya perpindahannya langsung. */
+  prepare: (id: string) => {
+    if (ahead.has(id)) return;
+    const data = get<EpisodeData>(`/api/fs/episode/${q(id)}`);
+    data.catch(() => ahead.delete(id));
+    ahead.clear();
+    ahead.set(id, { at: Date.now(), data });
+  },
   episodeElsewhere: (a: { id: string; title: string; altTitles?: string | null }, n: string, s?: AbortSignal) =>
     get<EpisodeElsewhere[]>(`/api/fs/episode-elsewhere?id=${q(a.id)}&title=${q(a.title)}&n=${q(n)}${a.altTitles ? `&alt=${q(a.altTitles.split(/[,;]/)[0].trim())}` : ''}`, s),
   search: (term: string, s?: AbortSignal) => get<{ anime: Anime[]; manga: Manga[] }>(`/api/fs/search?q=${q(term)}`, s),

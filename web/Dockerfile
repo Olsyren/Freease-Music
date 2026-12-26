@@ -14,7 +14,7 @@ ENV NODE_ENV=production PORT=8080 CLIENT_DIR=/app/client/dist VOICE_DIR=/app/voi
 # yt-dlp (pengambil audio YouTube yang paling rajin diperbarui) + plugin PO Token.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 python3-pip ca-certificates tini \
-  && pip3 install --no-cache-dir --break-system-packages -U yt-dlp bgutil-ytdlp-pot-provider \
+  && pip3 install --no-cache-dir --break-system-packages -U "yt-dlp[default]" bgutil-ytdlp-pot-provider \
   && apt-get purge -y python3-pip && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
 WORKDIR /app/server
 COPY server/package.json server/package-lock.json ./

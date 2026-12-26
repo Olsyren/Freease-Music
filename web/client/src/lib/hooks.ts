@@ -17,13 +17,14 @@ export function useLibrary<T>(load: () => Promise<T>, initial: T, deps: unknown[
   return v;
 }
 
-/** Data dari server: { data, error, loading }; dibatalkan otomatis saat komponen berganti. */
-export function useFetch<T>(load: (signal: AbortSignal) => Promise<T>, deps: unknown[]) {
+/** Data dari server: { data, error, loading }; dibatalkan otomatis saat komponen berganti.
+ * `fresh`: kosongkan data lama begitu deps berubah (halaman detail; jangan tampilkan isi yang sebelumnya). */
+export function useFetch<T>(load: (signal: AbortSignal) => Promise<T>, deps: unknown[], fresh = false) {
   const [state, setState] = useState<{ data: T | null; error: string | null; loading: boolean }>({ data: null, error: null, loading: true });
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     const ac = new AbortController();
-    setState((s) => ({ data: s.data, error: null, loading: true }));
+    setState((s) => ({ data: fresh ? null : s.data, error: null, loading: true }));
     load(ac.signal)
       .then((data) => !ac.signal.aborted && setState({ data, error: null, loading: false }))
       .catch((e) => !ac.signal.aborted && setState({ data: null, error: e.message || 'Gagal memuat', loading: false }));

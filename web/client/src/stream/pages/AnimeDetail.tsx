@@ -5,9 +5,16 @@ import { ArrowDownUp, Download, Play, Share2, Star } from 'lucide-react';
 import { toast } from '../../lib/toast';
 import { fs, routes } from '../api';
 import { progressOf, seenOf, useStore } from '../store';
+import { SOURCES } from './AnimeBrowse';
 import { AltSources, FavButton, Failed, Img, Spinner, useLoad, useTitle } from '../ui';
 
 export const genreSlug = (g: string) => g.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** Genre dibuka di sumber judul ini (Raja Donghua memakai namanya apa adanya). */
+const genreLink = (a: { source?: string }, g: string) => {
+  const src = SOURCES.find((s) => s.key && s.name === a.source)?.key;
+  return `/stream/anime?${src ? `src=${src}&` : ''}genre=${encodeURIComponent(src === 'rd' ? g : genreSlug(g))}`;
+};
 
 export async function share(title: string) {
   const url = location.href.split('?')[0];
@@ -72,7 +79,7 @@ export default function AnimeDetail() {
         </div>
       </div>
 
-      {a.genres.length > 0 && <div className="genres">{a.genres.map((g) => <Link key={g} to={`/stream/anime?${a.source === 'Otakudesu' ? 'src=od&' : a.source === 'Anichin' ? 'src=ac&' : ''}genre=${genreSlug(g)}`}>{g}</Link>)}</div>}
+      {a.genres.length > 0 && <div className="genres">{a.genres.map((g) => <Link key={g} to={genreLink(a, g)}>{g}</Link>)}</div>}
       {a.synopsis && (
         <div style={{ marginTop: 12 }}>
           <p className={`synopsis ${more ? '' : 'clamp'}`} onClick={() => setMore(true)}>{a.synopsis}</p>
@@ -83,6 +90,7 @@ export default function AnimeDetail() {
       <AltSources anime={a} />
 
       <div className="h2">Episode <span className="sub" style={{ fontWeight: 600 }}>{seen.size ? `${seen.size} sudah ditonton` : ''}</span></div>
+      {!!a.locked && <p className="sub" style={{ margin: '-6px 0 12px' }}>{a.locked} episode lagi berbayar di {a.source ?? 'sumbernya'}, jadi tidak ada di sini. Coba sumber lain di atas.</p>}
       {a.episodes.length === 0 ? <div className="empty"><div className="title">Belum ada episode</div>Sumber belum mengunggah episode untuk judul ini.</div> : (
         <>
           <div className="ep-tools">

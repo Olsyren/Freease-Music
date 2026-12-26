@@ -1,13 +1,16 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import pkg from './package.json';
 
 // Saat pengembangan, /api & /voice diteruskan ke server Node (npm run dev di folder server).
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt': versi baru menunggu sampai aman dipasang (lihat main.tsx), tidak memutus lagu.
+      registerType: 'prompt',
       includeAssets: ['logo.svg', 'icon-192.png', 'icon-512.png'],
       manifest: {
         name: 'Freease',
@@ -25,6 +28,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ['/sw-alih.js'],
+        globIgnores: ['**/node_modules/**/*', 'sw-alih.js'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/voice\//],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,

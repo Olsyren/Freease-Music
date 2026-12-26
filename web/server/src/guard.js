@@ -27,11 +27,16 @@ export function limiter({ windowMs, max }) {
   };
 }
 
-/** Middleware Express: tolak dengan 429 bila IP melewati batas. */
-export function rateLimit(opts) {
-  const l = limiter(opts);
+// Gambar, potongan video, dan subtitle: alamatnya bertanda tangan server dan jumlahnya puluhan per halaman.
+const SIGNED = /^\/api\/fs\/(img|media|hls|sub|ping)(\/|$)/;
+/** Kelompok jatah sebuah alamat. Satu jatah untuk semuanya membuat sampul dan video ikut tertolak saat halaman ramai gambar. */
+export const kindOf = (path) => (SIGNED.test(path) ? 'signed' : path.startsWith('/api/') ? 'api' : 'page');
+
+/** Middleware Express: tolak dengan 429 bila IP melewati jatah kelompoknya; [max] = { api, signed, page }. */
+export function rateLimit({ windowMs, max }) {
+  const of = Object.fromEntries(Object.entries(max).map(([k, n]) => [k, limiter({ windowMs, max: n })]));
   return (req, res, next) => {
-    const wait = l.hit(req.ip || 'unknown');
+    const wait = of[kindOf(req.path)].hit(req.ip || 'unknown');
     if (!wait) return next();
     res.setHeader('Retry-After', String(wait));
     res.status(429).json({ error: `Terlalu banyak permintaan, coba lagi ${wait} detik lagi` });
@@ -44,6 +49,7 @@ export function securityHeaders(req, res, next) {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'microphone=(self), camera=(), geolocation=(), payment=()');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   // Iframe cuma boleh memuat host pemutar yang sudah diuji di sandbox (lihat fuwa/embed.js).
   res.setHeader('Content-Security-Policy', `frame-src ${FRAME_SRC}; object-src 'none'; base-uri 'self'`);
   next();

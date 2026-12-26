@@ -41,17 +41,18 @@ export default function Donghua() {
 
       {h ? (
         <>
-          <Shelf title="Rilisan terbaru" more="/stream/anime?src=ac&order=latest">
+          {h.latest.length > 0 && <Shelf title="Rilisan terbaru" more="/stream/anime?src=ac&order=latest">
             {h.latest.map((a) => <PosterCard key={a.id} to={routes.watch(a.episodeId!)} image={a.cover} title={a.title} sub="Anichin" badge={`Ep ${a.episode}`} />)}
-          </Shelf>
+          </Shelf>}
           {h.recommended.length > 0 && <Shelf title="Rekomendasi">{h.recommended.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} />)}</Shelf>}
-          <Shelf title="Paling populer" more="/stream/anime?src=ac&order=popular">{h.popular.map((a, i) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} badge={`#${i + 1}`} />)}</Shelf>
-          <Shelf title="Sedang tayang" more="/stream/anime?src=ac&status=ongoing">{h.ongoing.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} />)}</Shelf>
-          <Shelf title="Sudah tamat" more="/stream/anime?src=ac&status=completed">{h.completed.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} />)}</Shelf>
+          {h.popular.length > 0 && <Shelf title="Paling populer" more="/stream/anime?src=ac&order=popular">{h.popular.map((a, i) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} badge={`#${i + 1}`} />)}</Shelf>}
+          {h.ongoing.length > 0 && <Shelf title="Sedang tayang" more="/stream/anime?src=ac&status=ongoing">{h.ongoing.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} />)}</Shelf>}
+          {h.completed.length > 0 && <Shelf title="Sudah tamat" more="/stream/anime?src=ac&status=completed">{h.completed.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} />)}</Shelf>}
+          {(h.raja?.length ?? 0) > 0 && <Shelf title="Populer di Raja Donghua" more="/stream/anime?src=rd">{h.raja!.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={sub(a)} />)}</Shelf>}
           {h.animekompi.length > 0 && <Shelf title="Donghua di Animekompi" more="/stream/anime?genre=donghua&order=latest">{h.animekompi.map((a) => <PosterCard key={a.id} to={routes.anime(a.id)} image={a.cover} title={a.title} sub={[a.status, a.year].filter(Boolean).join(' • ')} badgeR={a.rating ? `Skor ${a.rating}` : null} />)}</Shelf>}
         </>
       ) : !error && <><ShelfSkeleton /><ShelfSkeleton /></>}
-      <p className="sub" style={{ marginTop: 30, textAlign: 'center' }}><Star size={12} style={{ verticalAlign: -1 }} /> Sumber: Anichin & Animekompi. Freease tidak menyimpan video.</p>
+      <p className="sub" style={{ marginTop: 30, textAlign: 'center' }}><Star size={12} style={{ verticalAlign: -1 }} /> Sumber: Anichin, Raja Donghua & Animekompi. Freease tidak menyimpan video.</p>
     </div>
   );
 }
