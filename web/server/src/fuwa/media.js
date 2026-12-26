@@ -2,7 +2,7 @@
 // butuh Referer tertentu, jadi browser mengambilnya lewat sini. Hanya URL yang ditandatangani server ini yang
 // dilayani (HMAC), jadi ini bukan proxy terbuka.
 import crypto from 'node:crypto';
-import { once } from 'node:events';
+import { drained } from '../drain.js';
 import { Readable } from 'node:stream';
 import { parseRange } from '../stream.js';
 import { fetchPublic, UA_DESKTOP } from './net.js';
@@ -130,7 +130,7 @@ async function video(req, res, target) {
           if (skip) { const n = Math.min(skip, part.length); skip -= n; part = part.subarray(n); }
           if (last !== null && pos + part.length > last + 1) part = part.subarray(0, last + 1 - pos);
           pos += part.length;
-          if (part.length && !res.write(part)) await Promise.race([once(res, 'drain').catch(() => {}), once(res, 'close').catch(() => {})]);
+          if (part.length && !res.write(part)) await drained(res);
           if (gone) return;
           if (last !== null && pos > last) break;
           quiet = setTimeout(() => ac.abort(), STALL_MS);

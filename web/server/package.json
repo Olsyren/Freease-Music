@@ -1,6 +1,6 @@
 {
   "name": "freease-web-server",
-  "version": "2.2.1",
+  "version": "2.2.2",
   "private": true,
   "type": "module",
   "description": "Server Freease Web: pencarian, info lagu, proxy audio, dan lirik.",

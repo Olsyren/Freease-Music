@@ -2,7 +2,7 @@
 // yang memintanya, jadi browser tidak bisa memakainya langsung — server yang mengunduh & meneruskan.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { once } from 'node:events';
+import { drained } from './drain.js';
 import { yt } from './youtube.js';
 
 const cache = new Map(); // id → { audio: Format[], video: Format[], expires }
@@ -391,7 +391,7 @@ export async function proxy(id, req, res, want = { kind: 'audio' }) {
           if (skip) { const n = Math.min(skip, part.length); skip -= n; part = part.subarray(n); if (!part.length) { quiet = setTimeout(() => ac.abort(), STALL_MS); continue; } }
           if (last !== null && pos + part.length > last + 1) part = part.subarray(0, last + 1 - pos);
           pos += part.length;
-          if (!res.write(part)) await Promise.race([once(res, 'drain').catch(() => {}), once(res, 'close').catch(() => {})]);
+          if (!res.write(part)) await drained(res);
           if (gone) return;
           if (last !== null && pos > last) break;
           quiet = setTimeout(() => ac.abort(), STALL_MS);
