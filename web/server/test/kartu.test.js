@@ -56,6 +56,8 @@ test('judul: satu kata mengecil dulu, yang panjang berhenti di dua baris, aksara
   assert.deepEqual(scriptsOf('Café Señorita'), []);
   assert.deepEqual(typeset().runs('Đêm Official', 'Kartu Langit'), [['Kartu Langit Ext', 'Đ'], ['Kartu Langit', 'êm Official']], 'huruf tiap potongan ditentukan sendiri');
   assert.deepEqual(scriptsOf('Trần'), [['Noto Sans', 'ầ']]);
+  assert.equal(drawable('Trần', [], 'Kartu Langit'), 'Trn', 'huruf judul tema lain tidak dihitung');
+  assert.equal(drawable('Trần', [], 'Kartu Komik'), 'Trần');
 });
 
 test('baris yang mencampur dua huruf tergambar utuh, termasuk yang punya ligatur', async () => {

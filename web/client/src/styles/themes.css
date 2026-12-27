@@ -130,6 +130,96 @@
   --bar-h: 2px;
 }
 
+/* ---------------------------------------------------------------- Samudra */
+[data-theme='samudra'] {
+  --ca: #ff9d85; --on-a: #3a0f06;
+  --tint: #4f98a0; --bg: #03171e; --solid: #0a2a33; --elevated: rgba(8,40,49,.74);
+  --card: rgba(150,232,226,.09); --card-hover: rgba(150,232,226,.17);
+  --line: rgba(160,236,228,.15); --line-2: rgba(170,242,234,.33);
+  --fill: rgba(160,236,228,.22);
+  --text: #ecfbf9; --muted: #a6cccb; --dim: #7ea6a8;
+  --font-d: 'Josefin Sans Variable', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --d-weight: 600; --d-width: 100%; --d-track: -.012em; --d-scale: 1.12;
+  --r-xs: 12px; --r-s: 18px; --r-m: 28px; --r-l: 36px; --r-cover: 24px;
+}
+
+/* ---------------------------------------------------------------- Kota Malam */
+[data-theme='kota'] {
+  --ca: #ff74b6; --on-a: #3a0520;
+  --tint: #8a6fb8; --bg: #0b0818; --solid: #1a1433; --elevated: rgba(20,14,42,.82);
+  --card: rgba(190,160,255,.1); --card-hover: rgba(190,160,255,.19);
+  --line: rgba(200,170,255,.17); --line-2: rgba(255,130,200,.42);
+  --fill: rgba(200,170,255,.23);
+  --text: #f7f1ff; --muted: #bfb2dc; --dim: #9587b8;
+  --font-d: 'Tilt Neon', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --d-weight: 400; --d-width: 100%; --d-track: 0em; --d-scale: 1.08;
+  --r-xs: 5px; --r-s: 8px; --r-m: 12px; --r-l: 18px; --r-cover: 8px;
+}
+
+/* ---------------------------------------------------------------- Sakura */
+[data-theme='sakura'] {
+  --ca: #b32a5c; --on-a: #ffffff;
+  --bg: #fbeaec; --solid: #fffafa; --elevated: rgba(255,250,250,.84);
+  --card: rgba(255,255,255,.62); --card-hover: rgba(255,255,255,.92);
+  --line: rgba(122,48,72,.15); --line-2: rgba(122,48,72,.32);
+  --fill: rgba(112,40,64,.18);
+  --text: #3f1f2c; --muted: #75495a; --dim: #8d6170;
+  --danger: #b3261e; --ok: #2f6f4f;
+  --font-d: 'Kiwi Maru', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --d-weight: 500; --d-width: 100%; --d-track: -.02em; --d-scale: .98;
+  --r-xs: 12px; --r-s: 16px; --r-m: 22px; --r-l: 30px; --r-cover: 14px;
+  --shadow: 0 22px 50px -22px rgba(150,60,92,.42); --shadow-s: 0 10px 22px -10px rgba(150,60,92,.34);
+  --scrim: rgba(90,36,56,.42);
+}
+
+/* ---------------------------------------------------------------- Rimba */
+[data-theme='rimba'] {
+  --ca: #cbe36f; --on-a: #1d2a05;
+  --tint: #7d9a78; --bg: #0a1711; --solid: #14271d; --elevated: rgba(14,31,23,.84);
+  --card: rgba(210,236,200,.085); --card-hover: rgba(210,236,200,.17);
+  --line: rgba(210,236,200,.15); --line-2: rgba(214,238,204,.32);
+  --fill: rgba(210,236,200,.22);
+  --text: #f1f7ea; --muted: #b6cab3; --dim: #8fa68e;
+  --font-d: 'Young Serif', Georgia, serif;
+  --d-weight: 400; --d-width: 100%; --d-track: -.012em; --d-scale: 1;
+  --r-xs: 7px; --r-s: 10px; --r-m: 14px; --r-l: 20px; --r-cover: 6px;
+}
+
+/* ---------------------------------------------------------------- Piksel */
+[data-theme='piksel'] {
+  --ca: #ffd23f; --on-a: #2b1d00;
+  --tint: #6a78c4; --bg: #12172f; --solid: #1c2447; --elevated: #1a2142;
+  --card: rgba(110,126,214,.2); --card-hover: rgba(110,126,214,.36);
+  --line: rgba(126,142,226,.34); --line-2: #6c7bcf;
+  --fill: rgba(140,154,232,.36);
+  --text: #fff6ea; --muted: #b9c1ea; --dim: #929cd0;
+  --font-d: 'Pixelify Sans Variable', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --d-weight: 600; --d-width: 100%; --d-track: 0em; --d-scale: 1.12;
+  --r-xs: 0px; --r-s: 0px; --r-m: 0px; --r-l: 0px; --r-cover: 0px; --pill: 0px;
+  --blur: none; --edge: inset 0 3px 0 rgba(255,255,255,.08), inset 0 -3px 0 rgba(0,0,0,.24);
+  --shadow: 6px 6px 0 rgba(0,0,0,.42); --shadow-s: 4px 4px 0 rgba(0,0,0,.42);
+  --bar-h: 6px;
+}
+
+/* ---------------------------------------------------------------- Komik */
+[data-theme='komik'] {
+  --ca: #c4121c; --on-a: #ffffff;
+  --bg: #ffe885; --solid: #ffffff; --elevated: #ffffff;
+  --card: #fffbe6; --card-hover: #ffffff;
+  --line: rgba(20,20,20,.24); --line-2: #141414;
+  --fill: rgba(20,20,20,.22);
+  --text: #141414; --muted: #4a4230; --dim: #615740;
+  --danger: #b3121c; --ok: #1f6b45;
+  --font-d: 'Shantell Sans Variable', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --d-weight: 800; --d-width: 100%; --d-track: -.02em; --d-scale: 1;
+  --r-xs: 4px; --r-s: 6px; --r-m: 8px; --r-l: 12px; --r-cover: 3px;
+  --blur: none;
+  --shadow: 7px 7px 0 #141414; --shadow-s: 4px 4px 0 #141414;
+  --play-bg: #141414; --play-fg: #ffe169;
+  --scrim: rgba(20,20,20,.5);
+  --bar-h: 6px;
+}
+
 [data-scheme='light'] { --edge: inset 0 1px 0 rgba(255,255,255,.8); color-scheme: light; }
 [data-scheme='light'][data-theme='langit'] { --shadow: 0 22px 50px -22px rgba(30,80,130,.42); --shadow-s: 0 10px 22px -10px rgba(30,80,130,.34); }
 [data-scheme='dark'] { color-scheme: dark; }
@@ -145,11 +235,12 @@
 [data-scheme='light'] .on-media { --a: #fff; --on-a: #111; --bg: #14181f; --solid: #1b2029; --elevated: rgba(20,24,31,.86); }
 
 /* Tanpa kaca buram: permukaannya dibuat padat supaya isinya tetap terbaca. */
-html.lite { --blur: none; --elevated: var(--solid); }
+html.lite, html.lite[data-theme][data-scheme]:not([data-theme='own']) { --blur: none; --elevated: var(--solid); }
 
 /* ---------------------------------------------------------------- latar tiap tema */
-.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--bg); contain: strict; }
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--bg); contain: strict; container-type: size; }
 .scene.inset { position: absolute; z-index: 0; }
+#root > .scene { animation: fade .7s; } /* tema berganti sendiri saat lagunya berganti: latarnya masuk pelan */
 .scene > * { position: absolute; }
 html.still .scene *, html.lite .scene * { animation-play-state: paused !important; }
 
@@ -197,7 +288,9 @@ html.still .scene *, html.lite .scene * { animation-play-state: paused !importan
 }
 html:has(.dhead) .scene > .sc-stripes { opacity: .2; }
 
-@media (prefers-reduced-motion: reduce) { .scene * { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .scene * { animation-play-state: paused !important; } }
+/* Pratinjau kecil di halaman Tema diam di tempat: selusin latar bergerak sekaligus memberatkan HP. */
+.tp-view .scene * { animation-play-state: paused !important; }
 
 /* Bintang di tema Langit cuma tampak saat gelap. */
 .sc-night { inset: 0; opacity: 0; transition: opacity 1.2s; -webkit-mask-image: linear-gradient(#000, transparent 72%); mask-image: linear-gradient(#000, transparent 72%); }

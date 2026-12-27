@@ -1,5 +1,6 @@
 // Koleksi pribadi di browser (IndexedDB): lagu disukai, playlist, riwayat putar, unduhan offline.
 import { openDB, type IDBPDatabase } from 'idb';
+import { wipeMedia } from './ownMedia';
 import type { LocalPlaylist, PlayEvent, Song } from './types';
 
 interface Schema {
@@ -158,6 +159,7 @@ export async function clearLyrics() {
 
 /** Hapus SEMUA data Freease di browser ini (koleksi, playlist, unduhan, riwayat, pengaturan). */
 export async function wipeEverything() {
+  await wipeMedia();
   (await db()).close();
   dbp = null;
   await new Promise<void>((resolve) => {

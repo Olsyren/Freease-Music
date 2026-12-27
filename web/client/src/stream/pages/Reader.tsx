@@ -1,5 +1,6 @@
 // Pembaca komik: gulir vertikal (webtoon/manhwa) atau per halaman (manga), posisi tersimpan, bab berikut dimuat
 // lebih dulu, dan terjemahan teks gambar ke bahasa Indonesia (OCR di perangkat). Ketuk tengah = kontrol.
+import { useBack } from '../../lib/back';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Picker } from '../../components/ui';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -91,6 +92,7 @@ export default function Reader() {
   const [page, setPage] = useState(0);
   const [tr, setTr] = useState<OcrLang | ''>(pref.ocr);
   const [trMenu, setTrMenu] = useState(false);
+  useBack(trMenu, () => setTrMenu(false));
   const scroller = useRef<HTMLDivElement>(null);
   const m = manga.data;
   const list = pages.data ?? [];

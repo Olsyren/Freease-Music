@@ -1,3 +1,4 @@
+import { leave } from '../lib/back';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -195,7 +196,7 @@ export function LocalPlaylistPage() {
           <div className="dialog">
             <h3>Hapus playlist?</h3>
             <p className="sub">“{p.name}” akan dihapus permanen dari browser ini.</p>
-            <div className="row"><button className="btn" onClick={() => setDialog(null)}>Batal</button><button className="btn primary" onClick={async () => { await db.deletePlaylist(p.id); nav('/library'); }}>Hapus</button></div>
+            <div className="row"><button className="btn" onClick={() => setDialog(null)}>Batal</button><button className="btn primary" onClick={async () => { await db.deletePlaylist(p.id); setDialog(null); leave(() => nav('/library', { replace: true })); }}>Hapus</button></div>
           </div>
         </Sheet>
       )}

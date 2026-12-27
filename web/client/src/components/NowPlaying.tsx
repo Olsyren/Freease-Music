@@ -1,15 +1,17 @@
 // Layar "Sedang diputar". Di HP digulir: panggung (sampul/klip + tombol) → lirik → tentang lagu → berikutnya.
 // Di laptop & TV: sampul di kiri, lirik/antrean/tentang di kanan.
+import { useBack } from '../lib/back';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, Clapperboard, ListMusic, Maximize, Maximize2, MicVocal, MoreHorizontal, Music2, ScrollText, SkipBack, SkipForward, Timer } from 'lucide-react';
 import { art } from '../lib/api';
 import { useMedia, usePosition } from '../lib/hooks';
-import { useSettings } from '../lib/settings';
+import { useSettings, type ThemeId } from '../lib/settings';
 import { isAudius, isLocalFile, type Song } from '../lib/types';
 import { next, playNext, prev, seek, skipTo, usePlayer, videoHost } from '../player/player';
 import { enterFullscreen, setVideoMode, useVideo } from '../player/video';
 import { SceneArt } from '../theme/Scene';
+import { useLook } from '../theme/themes';
 import { SongAbout } from './About';
 import { LyricsPeek, LyricsView } from './Lyrics';
 import { heatPath, MomentClip, useMoment, useMomentClip } from './Moment';
@@ -21,8 +23,7 @@ import { VideoSlot } from './VideoSlot';
 import { WatchView } from './Watch';
 
 /** Sampul besar: piringan hitam, planet, atau gambar biasa, mengikuti tema. */
-function Cover({ song, pos, duration }: { song: Song; pos: number; duration: number }) {
-  const theme = useSettings((s) => s.theme);
+function Cover({ song, pos, duration, theme }: { song: Song; pos: number; duration: number; theme: ThemeId }) {
   const playing = usePlayer((s) => s.playing);
   const big = art(song, true);
   const small = art(song);
@@ -55,6 +56,8 @@ function Cover({ song, pos, duration }: { song: Song; pos: number; duration: num
   return <Artwork src={big} style={small ? { background: `var(--card) url("${small}") center / cover` } : undefined} />;
 }
 
+const WIDE = '(min-width: 900px) and (min-height: 521px)';
+
 export function NowPlaying() {
   const open = useUi((s) => s.nowPlaying);
   const set = useUi((s) => s.set);
@@ -66,8 +69,13 @@ export function NowPlaying() {
     return () => window.removeEventListener('keydown', h);
   }, [open, set]);
   useEffect(() => { if (!song) set({ nowPlaying: false }); }, [song, set]);
-  if (!open || !song) return null;
+  const wide = useMedia(WIDE);
+  const tab = useUi((s) => s.npTab);
   const close = () => set({ nowPlaying: false, npTab: null });
+  const shown = open && !!song;
+  useBack(shown, close);
+  useBack(shown && !song.yt && !wide && !!tab, () => set({ npTab: null }));
+  if (!shown) return null;
   // Video dari mode YouTube → layar tonton ala YouTube.
   return song.yt ? <WatchView close={close} /> : <Stage song={song} close={close} />;
 }
@@ -79,12 +87,13 @@ function Stage({ song, close }: { song: Song; close: () => void }) {
   const mode = usePlayer((s) => s.mode);
   const karaoke = usePlayer((s) => s.karaoke);
   const videoMode = useSettings((s) => s.videoMode);
-  const theme = useSettings((s) => s.theme);
-  const coverBg = useSettings((s) => s.dynamicColor);
+  const look = useLook();
+  const coverBg = useSettings((s) => s.dynamicColor) && !look.own; // foto pengguna tidak ditutupi sampul
+  const themeFirst = useSettings((s) => s.themeFirst);
   const peek = useSettings((s) => s.showLyricsCard);
   const video = useVideo();
   const pos = usePosition();
-  const wide = useMedia('(min-width: 900px) and (min-height: 521px)');
+  const wide = useMedia(WIDE);
   const flat = useMedia('(orientation: landscape) and (max-height: 520px)');
   const [more, setMore] = useState(false);
   const [side, setSide] = useState<'lyrics' | 'queue' | 'about'>('lyrics');
@@ -99,7 +108,7 @@ function Stage({ song, close }: { song: Song; close: () => void }) {
   const canVideo = mode === 'stream' && !isLocalFile(song.id) && !isAudius(song.id);
   const tab = wide ? null : ui.npTab;
   const moment = useMoment(song, true);
-  const canClip = useMomentClip(moment, videoMode || showVideo);
+  const canClip = useMomentClip(moment, videoMode || showVideo || (themeFirst && (!!look.own || !!look.paired)));
   const clipOn = canClip && clip && !plain;
   useEffect(() => { setPlain(false); setClip(false); scroll.current?.scrollTo({ top: 0 }); setDeep(false); }, [song.id]);
   useEffect(() => { if (tab) scroll.current?.scrollTo({ top: 0, behavior: 'instant' }); }, [tab]);
@@ -121,7 +130,7 @@ function Stage({ song, close }: { song: Song; close: () => void }) {
         <div className="np-art empty" role="button" tabIndex={0} aria-label="Tampilkan sampul besar" onClick={() => setPlain(true)} onKeyDown={(e) => e.key === 'Enter' && setPlain(true)} />
       ) : (
         <div className="np-art" onClick={canClip && plain ? () => setPlain(false) : undefined}>
-          {showVideo ? <VideoSlot host={videoHost} className="np-video" /> : <div className="np-cover"><Cover song={song} pos={pos} duration={duration} /></div>}
+          {showVideo ? <VideoSlot host={videoHost} className="np-video" /> : <div className="np-cover"><Cover song={song} pos={pos} duration={duration} theme={look.id} /></div>}
           {video.active && !video.ready && <div className="wait">Memuat video…</div>}
         </div>
       )}
@@ -162,7 +171,7 @@ function Stage({ song, close }: { song: Song; close: () => void }) {
   return (
     <div className={`np ${showVideo && !tab ? 'theater' : ''} ${clipOn ? 'moment on-media' : ''} ${deep || tab ? 'deep' : ''}`} role="dialog" aria-label="Sedang diputar">
       <div className="np-back">
-        <div className="scene inset"><SceneArt theme={theme} live={false} /></div>
+        <div className="scene inset"><SceneArt look={look} live={!!look.own} /></div>
         {coverBg && big && <div className="np-bg" style={{ backgroundImage: `url("${art(song) ?? big}")` }} />}
         {canClip && <MomentClip key={moment!.video} moment={moment!} onShow={setClip} />}
       </div>

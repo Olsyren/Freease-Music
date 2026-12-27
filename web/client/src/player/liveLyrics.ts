@@ -69,6 +69,11 @@ const W = 640, H = 360;
 let canvas: HTMLCanvasElement | null = null;
 let video: HTMLVideoElement | null = null;
 let cover: { src: string; img: HTMLImageElement | null } = { src: '', img: null };
+/** Jendelanya terbuka karena Freease ditinggal, jadi tertutup lagi saat pengguna kembali. */
+let selfOpened = false;
+
+/** Di Android, permintaan sesudah Freease ditinggal ditahan sistem, lalu muncul sebagai jendela kosong saat pengguna kembali. */
+export const onAndroid = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
 
 export function floatingSupported(): boolean {
   return typeof document !== 'undefined' && 'pictureInPictureEnabled' in document && document.pictureInPictureEnabled
@@ -92,21 +97,25 @@ function setUp() {
   video.addEventListener('leavepictureinpicture', () => useLiveLyrics.setState({ floating: false }));
 }
 
-async function openMini(): Promise<void> {
+async function openMini(self = false): Promise<void> {
   setUp();
+  selfOpened = self;
   useLiveLyrics.setState({ floating: true });
   draw(lineAt(lines, position() - (songId ? lyricsOffset(songId) : 0)));
   await video!.play();
   await video!.requestPictureInPicture();
+  if (self && !selfOpened) await closeMini(); // pengguna keburu kembali
+}
+
+async function closeMini() {
+  selfOpened = false;
+  useLiveLyrics.setState({ floating: false });
+  if (video && document.pictureInPictureElement === video) await document.exitPictureInPicture().catch(() => {});
 }
 
 /** Harus dipanggil dari ketukan pengguna (aturan browser untuk PiP). */
 export async function toggleMiniWindow() {
-  if (useLiveLyrics.getState().floating) {
-    useLiveLyrics.setState({ floating: false });
-    if (document.pictureInPictureElement === video) await document.exitPictureInPicture().catch(() => {});
-    return;
-  }
+  if (useLiveLyrics.getState().floating) return closeMini();
   if (!floatingSupported()) {
     toast('Browser ini belum mendukung jendela mini. Musiknya tetap jalan di latar belakang, dan liriknya bisa tampil di notifikasi (Pengaturan).');
     return;
@@ -123,18 +132,20 @@ export async function toggleMiniWindow() {
 }
 
 /**
- * Terbuka sendiri saat Freease ditinggal. Browser cuma mengizinkannya di dua keadaan: ia yang memintanya
+ * Terbuka tanpa tombolnya ditekan. Browser cuma mengizinkannya di dua keadaan: ia yang memintanya
  * (tindakan media "enterpictureinpicture"), atau layarnya baru saja disentuh. Selain itu ditolak diam-diam.
  */
-function autoMini(asked: boolean) {
-  const s = usePlayer.getState();
-  if (!useSettings.getState().autoMini || !s.playing || !floatingSupported() || document.pictureInPictureElement || useLiveLyrics.getState().floating) return;
+function autoMini(self: boolean, asked = false) {
+  if (!usePlayer.getState().playing || !floatingSupported() || document.pictureInPictureElement || useLiveLyrics.getState().floating) return;
   if (!asked && !(navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation?.isActive) return;
-  openMini().catch(() => useLiveLyrics.setState({ floating: false }));
+  openMini(self).catch(() => useLiveLyrics.setState({ floating: false }));
 }
-if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => { if (document.hidden) autoMini(false); });
-  try { navigator.mediaSession?.setActionHandler('enterpictureinpicture' as MediaSessionAction, () => autoMini(true)); } catch { /* belum dikenal browser ini */ }
+if (onAndroid) {
+  usePlayer.subscribe((s, p) => { if (s.playing && !p.playing && !document.hidden && useSettings.getState().miniOnPlay) autoMini(false); });
+} else if (typeof document !== 'undefined') {
+  const left = (asked: boolean) => { if (useSettings.getState().autoMini) autoMini(true, asked); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) left(false); else if (selfOpened) void closeMini(); });
+  try { navigator.mediaSession?.setActionHandler('enterpictureinpicture' as MediaSessionAction, () => left(true)); } catch { /* belum dikenal browser ini */ }
 }
 
 function wrap(g: CanvasRenderingContext2D, text: string, max: number): string[] {

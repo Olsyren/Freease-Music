@@ -8,7 +8,7 @@ import * as Y from '../youtube.js';
 import { heatOf } from '../moment.js';
 import { limiter } from '../guard.js';
 import { splitTitle } from '../lyrics.js';
-import { cardSvg, esc, heatLine, softSvg, W, H } from './gambar.js';
+import { cardSvg, esc, heatLine, softSvg, THEMES, W, H } from './gambar.js';
 import { fetchPublic } from '../fuwa/net.js';
 import { FILES, borrow, drawable, prune, readFont, scriptsOf, typeset } from './huruf.js';
 
@@ -16,7 +16,7 @@ const ROOT = path.join(process.env.DATA_DIR || path.join(tmpdir(), 'freease-web'
 const DIR = path.join(ROOT, '1'), FONTS = path.join(ROOT, 'huruf'); // angka naik kalau gambarnya berubah
 const DAY = 86400_000, KEEP = 30 * DAY, ID = /^[A-Za-z0-9_-]{6,64}$/;
 
-const STYLE = /^(kaca|galaksi|nusantara|piringan|hening|langit-(?:pagi|siang|sore|malam))(?:-([0-9a-f]{6}))?$/;
+const STYLE = /^(kaca|galaksi|nusantara|piringan|hening|samudra|kota|sakura|rimba|piksel|komik|langit-(?:pagi|siang|sore|malam))(?:-([0-9a-f]{6}))?$/;
 /** Gaya dari alamat: tema[-suasana][-aksen]. Yang tidak dikenal jadi tema bawaan. */
 export function styleOf(t) {
   const m = STYLE.exec(typeof t === 'string' ? t : '');
@@ -84,7 +84,7 @@ const load = () => (tools ||= Promise.all([import('@resvg/resvg-js'), import('jp
 export async function paint({ song, style, cover, heat, fonts = [] }) {
   const { render } = await load();
   const more = fonts.map(readFont), soft = cover && `data:image/png;base64,${(await render(softSvg(cover.uri), {})).asPng().toString('base64')}`;
-  const svg = cardSvg({ ...style, song: { ...song, title: drawable(song.title, more), artist: drawable(song.artist, more) }, cover: cover?.uri, coverRatio: cover?.ratio, soft, heat: heatLine(heat) }, typeset(more));
+  const svg = cardSvg({ ...style, song: { ...song, title: drawable(song.title, more, `Kartu ${THEMES[style.theme]?.font}`), artist: drawable(song.artist, more) }, cover: cover?.uri, coverRatio: cover?.ratio, soft, heat: heatLine(heat) }, typeset(more));
   return render(svg, { font: { fontFiles: [...FILES, ...fonts], loadSystemFonts: false, defaultFontFamily: 'Kartu Teks' } });
 }
 /** Kartu jadi berkas JPEG 1200×630. */

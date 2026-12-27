@@ -21,6 +21,12 @@ const until = (test, then = '', n = 100) => `await new Promise(r=>{let n=0;const
 const click = (q) => `document.querySelector(${JSON.stringify(q)})?.click();`;
 const OPEN = `(document.querySelector('.mini')||document.querySelector('.pb-art')).click();`;
 const scroll = (q) => `document.querySelector('.np-scroll')?.scrollTo({top:document.querySelector('${q}')?.offsetTop??0,behavior:'instant'});`;
+const turun = (y) => `document.querySelector('.main').scrollTo({top:${y},behavior:'instant'});`;
+/** Foto contoh untuk tema buatan sendiri: pantai saat matahari terbenam, digambar di kanvas. */
+const FOTO = `const c=document.createElement('canvas');c.width=1200;c.height=1600;const g=c.getContext('2d');let l=g.createLinearGradient(0,0,0,1000);[['#1d2b5c',0],['#7b4a86',.4],['#f08a5d',.75],['#ffd89a',1]].forEach(([k,p])=>l.addColorStop(p,k));g.fillStyle=l;g.fillRect(0,0,1200,1000);
+g.fillStyle='#fff3cf';g.beginPath();g.arc(780,880,90,0,7);g.fill();l=g.createLinearGradient(0,980,0,1600);l.addColorStop(0,'#e89a6a');l.addColorStop(.4,'#3c4f86');l.addColorStop(1,'#101a38');g.fillStyle=l;g.fillRect(0,980,1200,620);
+g.fillStyle='rgba(255,236,190,.5)';for(let i=0;i<70;i++)g.fillRect(700+Math.sin(i*7)*(20+i*3),990+i*8,60+Math.cos(i*5)*40,3);g.fillStyle='#141a35';[[0,900,420,120],[180,840,260,180]].forEach(([x,y,w,h])=>{g.beginPath();g.moveTo(x-80,1010);g.quadraticCurveTo(x+w/2,y-h,x+w+120,1010);g.fill()});
+c.toBlob(b=>{const d=new DataTransfer();d.items.add(new File([b],'pantai.jpg',{type:'image/jpeg'}));const e=document.querySelector('input[type=file]');e.files=d.files;e.dispatchEvent(new Event('change',{bubbles:true}))},'image/jpeg',.9);`;
 // [nama foto, alamat (kosong = lanjut dari yang tadi), kode, jeda sesudahnya]
 const FLOWS = {
   musik: [
@@ -44,6 +50,20 @@ const FLOWS = {
     ['komik', '/stream/komik', until(`document.querySelectorAll('.pcard img').length>6`), 3000],
     ['jadwal', '/stream/jadwal', '', 3000],
   ],
+  // Dua alur ini memakai daftar lagu tiruan (LAGU), tanpa bertanya ke situs mana pun.
+  inti: [
+    ['', '/search?q=a', until(`document.querySelector('.main .song-row')`, click('.main .song-row:nth-of-type(1)')), 2500],
+    ['putar', '', OPEN, 3000], ['lirik', '', scroll('.np-lyrics'), 1200], ['', '', click('.np-top [aria-label="Tutup"]'), 500],
+    ['beranda', '/music', '', 2500], ['setelan', '/settings', '', 1200],
+  ],
+  tema: [
+    ['', '/search?q=a', until(`document.querySelector('.main .song-row')`, click('.main .song-row:nth-of-type(1)')), 2000],
+    ['halaman', '/tema', until(`document.querySelectorAll('.tp').length>11`), 2500], ['halaman-2', '', turun(700), 1200], ['halaman-3', '', turun(1500), 1200], ['halaman-4', '', turun(3000), 1200],
+    ['lagu', '', `[...document.querySelectorAll('.st-now .btn')][0]?.click();`, 1500], ['lagu-langit', '', click('.st [aria-label="Langit"]'), 1200], ['', '', click('.st-top .btn'), 500],
+    ['buat', '/tema/buat', '', 900], ['buat-atur', '', FOTO, 2500], ['buat-atur-2', '', `document.querySelector('.main').scrollTo({top:640,behavior:'instant'});`, 900],
+    ['', '', click('.mk-end .primary'), 1800], ['', '/tema', click('.st-now .btn'), 900], ['', '', click('.st > .chip'), 500], ['', '', click('.st-top .btn'), 500], ['punya-beranda', '/music', '', 2500], ['punya-putar', '', OPEN, 2500], ['punya-halaman', '/tema', '', 2000],
+    ['equalizer', '/settings', `document.querySelector('[aria-label="Equalizer"]').click();setTimeout(()=>document.querySelector('.eq').scrollIntoView({block:'center',behavior:'instant'}),300);`, 1500],
+  ],
   lain: [
     ['audius', '/search', `[...document.querySelectorAll('.src-switch button')].pop().click();${until(`document.querySelectorAll('.main .song-row img').length>4`)}`, 1500],
     ['depan', '/', '', 5000], ['cari', '/search', '', 2500], ['koleksi', '/library', '', 1500], ['setelan', '/settings', '', 1800],
@@ -63,6 +83,15 @@ app.get('/api/video/:id', (q, r) => r.sendFile(path.join(root, 'client/e2e/klip.
 app.get('/api/playable/:id', (q, r) => r.json({ ok: true }));
 app.get('/api/formats/:id', (q, r) => r.json({ heights: [720] }));
 app.get('/api/moment/:id', (q, r) => r.json({ video: null, start: 0, heat: [] }));
+if (flow === 'inti' || flow === 'tema') {
+  const LAGU = [['cBlCWnGmqI4', 'Melangitkanmu', 'Ghea Indrawari'], ['60ItHLz5WEA', 'Faded', 'Alan Walker'], ['hT_nvWreIhg', 'Counting Stars', 'OneRepublic'], ['JGwWNGJdvx8', 'Shape of You', 'Ed Sheeran'], ['YQHsXMglC9A', 'Hello', 'Adele'], ['RgKAFK5djSk', 'See You Again', 'Wiz Khalifa, Charlie Puth'], ['fJ9rUzIMcZQ', 'Bohemian Rhapsody', 'Queen'], ['CevxZvSJLk8', 'Roar', 'Katy Perry'], ['OPf0YbXqDm0', 'Uptown Funk', 'Mark Ronson, Bruno Mars']]
+    .map(([id, title, artist], i) => ({ id, title, artist, duration: 210 + i * 13, thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` }));
+  app.get('/api/config', (q, r) => r.json({ needsPassword: false, authed: true, voice: [], version: 'foto' }));
+  app.get('/api/search', (q, r) => r.json({ songs: LAGU, next: null }));
+  app.get('/api/related/:id', (q, r) => r.json(LAGU.slice(1)));
+  app.get('/api/lyrics', (q, r) => r.json({ synced: ['Baris pertama yang sedang dinyanyikan', 'lalu baris kedua menyusul pelan', 'baris ketiga sedikit lebih panjang dari yang lain', 'dan baris keempat', 'baris kelima', 'baris keenam menutup baitnya'].map((x, i) => `[00:${String(i * 4).padStart(2, '0')}.00]${x}`).join('\n'), plain: null, source: 'contoh' }));
+  app.use('/api', (q, r, next) => (/^\/(stream|video|playable|formats|moment|videoinfo)\//.test(q.path) ? next() : r.status(404).json({ error: 'tidak ada' })));
+}
 app.get('/api/captions/:id', (q, r) => r.status(404).json({ error: 'tidak ada' }));
 app.get('/api/videoinfo/:id', (q, r) => r.json({ description: 'Keterangan lagu dari kanalnya.', likes: 678000, subscribers: null, uploadDate: '20220303', views: 135000000, channel: 'Kanal', album: null, released: null, chapters: [], captions: [] }));
 app.use(['/api', '/voice'], async (q, r) => {

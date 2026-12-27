@@ -4,7 +4,9 @@ import { heatPath } from '../components/Moment';
 import { tidyDescription } from '../components/About';
 import { upgradeSettings, ACCENTS } from '../lib/settings';
 import { contrast, fitAccent, hexRgb, vividOf, type Rgb } from './color';
-import { THEMES, isLight, lookCode, moodAt } from './themes';
+import { OWN_DEFAULTS, ownColors, ownContrast, ownTokens, readable, safeFade, sampleOf } from './own';
+import { THEMES, isLight, lookCode, lookOf, moodAt, themeName } from './themes';
+import type { OwnTheme } from '../lib/settings';
 import { seedOf, windPaths } from './wind';
 
 // Yang diuji di sini hitungannya saja; pemutar, menu, dan komponen dasar membuat elemen halaman saat dimuat.
@@ -22,7 +24,7 @@ const sets = [...css.matchAll(/^\[data-theme='(\w+)'\](?:\[data-mood='(\w+)'\])?
 }));
 
 it('tulisan terbaca di semua tema', () => {
-  expect(sets.map((s) => s.name).sort()).toEqual(['galaksi', 'hening', 'kaca', 'langit malam', 'langit pagi', 'langit siang', 'langit sore', 'nusantara', 'piringan']);
+  expect(sets.map((s) => s.name).sort()).toEqual(['galaksi', 'hening', 'kaca', 'komik', 'kota', 'langit malam', 'langit pagi', 'langit siang', 'langit sore', 'nusantara', 'piksel', 'piringan', 'rimba', 'sakura', 'samudra']);
   const low: string[] = [];
   const need = (name: string, a: Rgb, b: Rgb, min: number) => { const c = contrast(a, b); if (c < min) low.push(`${name} ${c.toFixed(2)} < ${min}`); };
   for (const { name, v } of sets) {
@@ -55,7 +57,7 @@ it('warna sampul: yang berwarna dikenali, yang hitam putih dilewati', () => {
 
 it('suasana Langit ikut jam', () => {
   expect([0, 4, 5, 8, 9, 15, 16, 18, 19, 23].map(moodAt)).toEqual(['malam', 'malam', 'pagi', 'pagi', 'siang', 'siang', 'sore', 'sore', 'malam', 'malam']);
-  expect(THEMES.filter((t) => isLight(t.id, 'siang')).map((t) => t.id)).toEqual(['langit', 'piringan']);
+  expect(THEMES.filter((t) => isLight({ id: t.id, mood: 'siang' })).map((t) => t.id)).toEqual(['langit', 'sakura', 'piringan', 'komik']);
 });
 
 it('pengaturan lama dibawa ke tema baru tanpa kehilangan pilihan lain', () => {
@@ -90,9 +92,53 @@ it('garis angin: benih yang sama selalu menghasilkan gambar yang sama', () => {
 });
 
 it('kode tampilan untuk link berbagi: tema, suasana, dan aksen pilihan', () => {
-  const el = (a: Record<string, string>, ca = '') => ({ getAttribute: (k: string) => a[k] ?? null, style: { getPropertyValue: () => ca } }) as unknown as HTMLElement;
-  expect(lookCode(el({ 'data-theme': 'langit', 'data-mood': 'siang' }))).toBe('langit-siang');
-  expect(lookCode(el({ 'data-theme': 'galaksi' }))).toBe('galaksi');
-  expect(lookCode(el({ 'data-theme': 'kaca', 'data-mood': 'siang' }, ' #F2B93B '))).toBe('kaca-f2b93b');
-  expect(lookCode(el({}))).toBe('kaca');
+  expect(lookCode({ id: 'langit', mood: 'siang' })).toBe('langit-siang');
+  expect(lookCode({ id: 'galaksi', mood: 'siang' })).toBe('galaksi');
+  expect(lookCode({ id: 'kaca', mood: 'siang' }, ' #F2B93B ')).toBe('kaca-f2b93b');
+  expect(lookCode({ id: 'own', mood: 'siang', own: own({ accent: '#ff0000' }) })).toMatch(/^kaca-[0-9a-f]{6}$/);
+});
+
+const own = (p: Partial<OwnTheme> = {}): OwnTheme => ({ ...OWN_DEFAULTS, id: 'own-a', name: 'Pantai', kind: 'foto', light: false, tint: '#2f7fb0', hi: '#fdf6e8', lo: '#101820', ...p });
+
+it('pilihan tema: bawaan, suasana tetap, buatan sendiri, dan yang sudah dihapus', () => {
+  expect(lookOf('langit-sore', [], 'siang')).toEqual({ id: 'langit', mood: 'sore' });
+  expect(lookOf('langit', [], 'siang')).toEqual({ id: 'langit', mood: 'siang' });
+  expect(lookOf('own-a', [own()], 'pagi')?.own?.name).toBe('Pantai');
+  expect(lookOf('own-b', [own()], 'pagi')).toBeNull();
+  expect(lookOf('entah', [], 'pagi')).toBeNull();
+  expect(isLight(lookOf('own-a', [own({ light: true })], 'malam')!)).toBe(true);
+  expect(['langit-sore', 'langit', 'own-a', 'kota'].map((r) => themeName(r as 'kota', [own()]))).toEqual(['Langit senja', 'Langit', 'Pantai', 'Kota Malam']);
+});
+
+it('tema dari foto: tulisannya selalu bisa dibuat terbaca, terang maupun gelap', () => {
+  for (const tint of ['#ff2020', '#20ff60', '#2040ff', '#ffe020', '#808080']) for (const light of [false, true]) {
+    const t = own({ tint, light, hi: '#ffffff', lo: '#000000' }), c = ownColors(t), name = `${tint} ${light ? 'terang' : 'gelap'}`;
+    expect(contrast(c.text, c.bg), name).toBeGreaterThanOrEqual(7);
+    expect(contrast(c.text, c.solid), name).toBeGreaterThanOrEqual(7);
+    expect(contrast(c.muted, c.solid), name).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c.dim, c.solid), name).toBeGreaterThanOrEqual(3.5);
+    expect(contrast(hexRgb(ownTokens(t)['--ca']), c.bg), name).toBeGreaterThanOrEqual(4);
+    const f = safeFade(t);
+    expect(readable(t, f) && f > 0 && !readable(t, f - 1), `${name} ${f}`).toBe(true);
+    expect(ownContrast(t, 100).text, name).toBeGreaterThanOrEqual(7);
+  }
+  expect(safeFade(own({ hi: '#101418', lo: '#000000' }))).toBe(0); // foto yang memang gelap tidak perlu dipudarkan
+});
+
+it('tema dari foto: warna diambil dari gambarnya, transparansi menjadi tokennya', () => {
+  const px = (n: number, c: number[]) => Array.from({ length: n }, () => [...c, 255]).flat();
+  const s = sampleOf([...px(60, [20, 90, 160]), ...px(30, [250, 250, 250]), ...px(30, [5, 5, 5])]);
+  const [r, , b] = hexRgb(s.tint);
+  expect(b).toBeGreaterThan(r);
+  expect([s.hi, s.lo, s.light]).toEqual(['#fafafa', '#050505', false]);
+  expect(sampleOf(px(50, [240, 240, 240])).light).toBe(true);
+  expect(sampleOf([]).light).toBe(false);
+  expect(ownTokens(own({ clear: 100 }))['--elevated']).toMatch(/,0\)$/);
+  expect(ownTokens(own({ clear: 0 }))['--elevated']).toMatch(/,1\)$/);
+  expect(ownTokens(own({ fade: 30, blur: 6, x: 20 }))).toMatchObject({ '--veil': '0.3', '--own-blur': '6px', '--own-x': '20%' });
+});
+
+it('halaman yang baru dimuat langsung memakai terang-gelap tema yang benar', () => {
+  const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+  expect(html.match(/\/\^\(([a-z|]+)\)\$\//)![1].split('|').sort()).toEqual(THEMES.filter((t) => t.light).map((t) => t.id).sort());
 });

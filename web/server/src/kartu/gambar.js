@@ -1,6 +1,7 @@
 // Kartu lagu untuk pratinjau link (WhatsApp, Telegram, dll.): layar pemutar versi mendatar, digambar sebagai SVG
 // menurut tema pengirimnya. Warnanya sama dengan client/src/styles/themes.css (dijaga test/kartu.test.js).
 import { own } from './huruf.js';
+import { SCENES } from './latar.js';
 
 export const W = 1200, H = 630;
 
@@ -16,6 +17,12 @@ export const THEMES = {
   galaksi: T('Galaksi', '#04060d', '#eef3fc', '#a2b1cd', ['#96baee', 0.22], '#ffb974', '#351a04', { scale: 0.84, track: -0.035 }),
   nusantara: T('Nusantara', '#180e08', '#f8ecd6', '#cfb592', ['#f3d6a0', 0.22], '#e6b655', '#2a1704', { scale: 1.08, bar: 5, round: 6 }),
   piringan: T('Piringan', '#f0e5cf', '#2c1d14', '#6a5241', ['#3a2416', 0.18], '#b43b16', '#fff6e6', { scale: 1.02, track: -0.01, light: true, bigPlay: false }),
+  samudra: T('Samudra', '#03171e', '#ecfbf9', '#a6cccb', ['#a0ece4', 0.22], '#ff9d85', '#3a0f06', { scale: 1.12, track: -0.012, round: 60 }),
+  kota: T('Kota', '#0b0818', '#f7f1ff', '#bfb2dc', ['#c8aaff', 0.23], '#ff74b6', '#3a0520', { scale: 1.08, round: 14 }),
+  sakura: T('Sakura', '#fbeaec', '#3f1f2c', '#75495a', ['#702840', 0.18], '#b32a5c', '#ffffff', { scale: 0.98, track: -0.02, light: true, round: 34 }),
+  rimba: T('Rimba', '#0a1711', '#f1f7ea', '#b6cab3', ['#d2ecc8', 0.22], '#cbe36f', '#1d2a05', { track: -0.012, round: 10 }),
+  piksel: T('Piksel', '#12172f', '#fff6ea', '#b9c1ea', ['#8c9ae8', 0.36], '#ffd23f', '#2b1d00', { scale: 1.12, bar: 12, round: 0 }),
+  komik: T('Komik', '#ffe885', '#141414', '#4a4230', ['#141414', 0.22], '#c4121c', '#ffffff', { track: -0.02, light: true, bar: 12, round: 6 }),
   hening: T('Hening', '#000000', '#ffffff', '#a9a9a9', ['#ffffff', 0.2], '#ffffff', '#000000', { scale: 1.1, track: -0.028, bar: 3, round: 4, bigPlay: false }),
 };
 
@@ -111,6 +118,7 @@ function backdrop(key, t, glow) {
     art: `${glow(0.3, '#a87438')}<ellipse cx="960" cy="0" rx="900" ry="460" fill="url(#soga)"/><rect width="${W}" height="${H}" fill="url(#batik)" opacity=".3" mask="url(#tipis)"/><rect x="18" y="18" width="${W - 36}" height="${H - 36}" fill="none" stroke="#e6b655" stroke-opacity=".5" stroke-width="1.5"/><rect x="26" y="26" width="${W - 52}" height="${H - 52}" fill="none" stroke="#e6b655" stroke-opacity=".22"/>`,
   };
   if (key === 'piringan') return { defs: '', art: `<g fill="none" stroke-width="17">${[['#b93d17', 52], ['#e08a2a', 73], ['#edbd57', 94], ['#2f7a74', 115]].map(([c, r]) => `<circle cx="1200" cy="0" r="${r}" stroke="${c}"/>`).join('')}</g>` };
+  if (SCENES[key]) return SCENES[key]({ W, H, glow, linear, radial });
   return { defs: '', art: '' };
 }
 
@@ -132,6 +140,17 @@ ${img(cx - lab, cy - lab, lab * 2, 'potong')}<circle cx="${cx}" cy="${cy}" r="8"
 <g transform="translate(${x + s - 128} ${y - 22}) rotate(7 131 35) scale(1.6)"><circle cx="82" cy="22" r="17" fill="#d9c8a8"/><circle cx="82" cy="22" r="8" fill="#8b7657"/><path d="M82 22 66 112 34 150" fill="none" stroke="#c7b48f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="m38 142-15 17 9 9 14-19z" fill="#2c1d14"/></g>` };
   }
   const box = (g, more) => `<rect x="${x - g}" y="${y - g}" width="${s + 2 * g}" height="${s + 2 * g}" ${more}/>`;
+  if (key === 'komik') return { defs: `<clipPath id="potong">${box(0, 'rx="6"')}</clipPath>`, art: `<g transform="rotate(-1.6 ${cx} ${cy})">${`<rect x="${x + 10}" y="${y + 10}" width="${s + 8}" height="${s + 8}" rx="8" fill="#141414"/>`}${img(x, y, s, 'potong')}${box(0, 'rx="6" fill="none" stroke="#141414" stroke-width="8"')}</g>` };
+  if (key === 'piksel') {
+    const u = 14, step = `M${x} ${y + u}h${u}v${-u}h${s - 2 * u}v${u}h${u}V${y + s - u}h${-u}v${u}H${x + u}v${-u}h${-u}Z`;
+    return { defs: `<clipPath id="potong"><path d="${step}"/></clipPath>`, art: `<path d="${step}" transform="translate(14 14)" fill="#000" opacity=".42"/>${img(x, y, s, 'potong')}` };
+  }
+  if (key === 'sakura') {
+    const a = 92, b = 20, petal = `M${x + a} ${y}H${x + s - b}Q${x + s} ${y} ${x + s} ${y + b}V${y + s - a}Q${x + s} ${y + s} ${x + s - a} ${y + s}H${x + b}Q${x} ${y + s} ${x} ${y + s - b}V${y + a}Q${x} ${y} ${x + a} ${y}Z`;
+    return { defs: `<clipPath id="potong"><path d="${petal}"/></clipPath>`, art: `${shade(24, 0.4, `<path d="${petal}" fill="#963c5c"/>`)}${img(x, y, s, 'potong')}` };
+  }
+  const rings = { kota: [[8, 5, 'bg'], [11, 5, t.a], [18, 5, 'bg'], [22, 3, '#6fe3ff']], rimba: [[5, 11, '#4d3826'], [11, 2, '#7b5d3e'], [15, 6, '#33241a'], [19, 2, '#7b5d3e']] }[key];
+  if (rings) return { defs: `<clipPath id="potong">${box(0, `rx="${t.round}"`)}</clipPath>`, art: `${key === 'kota' ? `<g filter="url(#bayang)" opacity=".62">${box(14, `rx="30" fill="${t.a}"`)}</g>` : shade(24, 0.6, box(8, 'rx="14" fill="#000"'))}${box(4, `rx="${t.round + 4}" fill="${t.bg}"`)}${rings.map(([g, w, c]) => box(g, `rx="${t.round + g}" fill="none" stroke="${c === 'bg' ? t.bg : c}" stroke-width="${w}"`)).join('')}${img(x, y, s, 'potong')}` };
   const frame = key === 'nusantara' ? `${box(16, `fill="${t.bg}"`)}${box(8, `fill="none" stroke="${t.a}" stroke-width="2"`)}${box(15, `fill="none" stroke="${t.a}" stroke-opacity=".5" stroke-width="1.5"`)}` : '';
   return { defs: `<clipPath id="potong">${box(0, `rx="${t.round}"`)}</clipPath>`, art: `${key === 'hening' ? '' : shade(24, t.light ? 0.38 : 0.6, box(-6, `rx="${t.round}" fill="${t.light ? '#1e5082' : '#000'}"`))}${frame}${img(x, y, s, 'potong')}` };
 }
@@ -183,16 +202,19 @@ export function cardSvg({ theme, accent, song, cover, coverRatio = 1, soft, heat
   const known = song.duration > 0, bx = known ? x + 88 : x, bw = known ? room - 176 : room, px = bx + bw * at;
   if (heat) body += `<g transform="translate(${bx} ${y - 40}) scale(${bw / 100} 40)" fill="${t.text}" opacity=".2"><path d="${heat}"/></g>`;
   body += `<rect x="${bx}" y="${y - t.bar / 2}" width="${bw}" height="${t.bar}" rx="${t.bar / 2}" fill="${t.fill[0]}" fill-opacity="${t.fill[1] + 0.06}"/><rect x="${bx}" y="${y - t.bar / 2}" width="${bw * at}" height="${t.bar}" rx="${t.bar / 2}" fill="${t.text}"/>`;
-  body += key === 'nusantara' ? `<rect x="${px - 10}" y="${y - 10}" width="20" height="20" fill="${t.a}" transform="rotate(45 ${px} ${y})"/>` : `<circle cx="${px}" cy="${y}" r="13" fill="${t.text}"/>`;
+  body += key === 'piksel' ? `<rect x="${px - 9}" y="${y - 16}" width="18" height="32" fill="${t.text}"/>` : key === 'samudra' ? `<circle cx="${px}" cy="${y}" r="13" fill="${t.bg}" stroke="${t.text}" stroke-width="5"/>` : key === 'nusantara' ? `<rect x="${px - 10}" y="${y - 10}" width="20" height="20" fill="${t.a}" transform="rotate(45 ${px} ${y})"/>` : `<circle cx="${px}" cy="${y}" r="13" fill="${t.text}"/>`;
   if (known) body += text(clock(song.duration * at), x, y + 9, 26, 'Kartu Teks', t.muted) + text(clock(song.duration), x + room, y + 9, 26, 'Kartu Teks', t.muted, { end: true });
   y += 100;
   const mid = x + room / 2, icon = (n, ix, k, color, w = 2) => `<g transform="translate(${ix - 12 * k} ${y - 12 * k}) scale(${k})" fill="none" stroke="${color}" color="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${ICON[n].replace('currentColor', color)}</g>`;
   const [pb, pf] = t.bigPlay || accent ? [t.a, t.on] : [t.text, t.bg];
   body += icon('shuffle', x + 22, 1.7, t.muted) + icon('back', mid - 122, 2.3, t.text) + icon('forward', mid + 122, 2.3, t.text) + icon('repeat', x + room - 22, 1.7, t.muted);
-  body += `${key === 'nusantara' ? `<circle cx="${mid}" cy="${y}" r="63" fill="none" stroke="${t.a}" stroke-width="2"/>` : ''}<circle cx="${mid}" cy="${y}" r="55" fill="${pb}"/><g fill="${pf}"><rect x="${mid - 17}" y="${y - 19}" width="12" height="38" rx="3.5"/><rect x="${mid + 5}" y="${y - 19}" width="12" height="38" rx="3.5"/></g>`;
+  const disc = key === 'piksel' ? `<path transform="translate(${mid - 55} ${y - 55}) scale(1.1)" d="M30 0H70V8H84V16H92V30H100V70H92V84H84V92H70V100H30V92H16V84H8V70H0V30H8V16H16V8H30Z" fill="${pb}"/>`
+    : key === 'kota' ? `<circle cx="${mid}" cy="${y}" r="58" fill="${pb}" opacity=".5" filter="url(#bayang)"/><circle cx="${mid}" cy="${y}" r="53" fill="${t.bg}" stroke="${pb}" stroke-width="5"/>`
+      : key === 'komik' ? `<circle cx="${mid + 7}" cy="${y + 7}" r="55" fill="#141414"/><circle cx="${mid}" cy="${y}" r="53" fill="${pb}" stroke="#141414" stroke-width="5"/>` : `<circle cx="${mid}" cy="${y}" r="55" fill="${pb}"/>`;
+  body += `${key === 'nusantara' ? `<circle cx="${mid}" cy="${y}" r="63" fill="none" stroke="${t.a}" stroke-width="2"/>` : ''}${disc}<g fill="${key === 'kota' ? pb : pf}"><rect x="${mid - 17}" y="${y - 19}" width="12" height="38" rx="3.5"/><rect x="${mid + 5}" y="${y - 19}" width="12" height="38" rx="3.5"/></g>`;
 
   const brand = type.width('Freease', 'Kartu Teks', 25, 0);
-  const mark = key === 'piringan' ? x : W - 72 - brand - 34;
+  const mark = ['piringan', 'sakura', 'komik'].includes(key) ? x : W - 72 - brand - 34;
   const head = `<g transform="translate(${mark} 40) scale(.235)" fill="${t.text}">${LOGO}</g>${text('Freease', mark + 34, 61, 25, 'Kartu Teks', t.text)}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${back.defs}${art.defs}<filter id="bayang" x="-.3" y="-.3" width="1.6" height="1.6"><feGaussianBlur stdDeviation="26"/></filter></defs><rect width="${W}" height="${H}" fill="${t.bg}"/>${back.art}${art.art}${body}${head}</svg>`;
 }

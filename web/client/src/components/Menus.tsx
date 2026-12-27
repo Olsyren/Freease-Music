@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download, Heart, ListEnd, ListPlus, ListStart, Mic2, Plus, Radio, Share2, ThumbsDown, Trash2, User, Check } from 'lucide-react';
+import { Download, Heart, ListEnd, ListPlus, ListStart, Mic2, Plus, Palette, Radio, Share2, ThumbsDown, Trash2, User, Check } from 'lucide-react';
 import { api, art } from '../lib/api';
 import * as db from '../lib/db';
 import { useLibrary } from '../lib/hooks';
@@ -9,7 +9,7 @@ import { isLocalFile, type Song } from '../lib/types';
 import { addToQueue, dislike, download, play, playNext, setKaraoke } from '../player/player';
 import { Artwork, Sheet } from './ui';
 import { useUi } from './uiState';
-import { lookCode } from '../theme/themes';
+import { shareLook } from '../theme/themes';
 
 export async function startRadio(s: Song) {
   toast('Menyiapkan radio…');
@@ -22,7 +22,7 @@ export async function startRadio(s: Song) {
 }
 
 export function share(s: Song) {
-  const look = lookCode(), url = `${location.origin}/song/${s.id}?t=${look}`;
+  const look = shareLook(s), url = `${location.origin}/song/${s.id}?t=${look}`;
   // Kartu pratinjaunya digambar sekarang, supaya sudah siap saat WhatsApp mengambilnya.
   void fetch(`/kartu/${s.id}/${look}.jpg?d=${Math.round(s.duration || 0)}`).catch(() => {});
   const text = `${s.title} — ${s.artist}`;
@@ -67,6 +67,7 @@ export function SongMenu() {
         : item(<Download size={20} />, 'Unduh (dengar offline)', async () => { toast(`Mengunduh "${song.title}"…`); if (await download(song)) toast(`"${song.title}" siap didengar offline`); }))}
       {!local && item(<ThumbsDown size={20} />, `Bosan — jangan putar dulu (${db.SKIP_DAYS} hari)`, () => markBored(song))}
       {song.artistId && item(<User size={20} />, 'Lihat artis', () => nav(`/artist/${song.artistId}`))}
+      {item(<Palette size={20} />, 'Tema untuk lagu ini', () => set({ themeFor: song }))}
       {!local && item(<Share2 size={20} />, 'Bagikan', () => share(song))}
     </Sheet>
   );

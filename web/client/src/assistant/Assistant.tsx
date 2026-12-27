@@ -1,3 +1,4 @@
+import { useBack } from '../lib/back';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mic, X } from 'lucide-react';
@@ -206,6 +207,7 @@ export function AssistantPanel() {
   const wake = ui.assistantWake;
 
   const close = useCallback(() => { ui.set({ assistant: false, assistantWake: false, assistantInitial: '' }); }, [ui]);
+  useBack(true, close);
 
   const handle = useCallback(async (text: string) => {
     P.setDucked(false);

@@ -1,0 +1,118 @@
+/* Latar dan bentuk khas enam tema (gambarnya di theme/scenes.tsx) serta tema buatan sendiri. Ukurannya memakai
+   cqw/cqh, bagian dari latarnya sendiri, supaya pratinjau kecil di halaman Tema bergambar sama. */
+
+/* ---------------------------------------------------------------- Samudra */
+.sc-sea { inset: 0; background: radial-gradient(70% 46% at 60% -6%, rgba(140,240,226,.42), transparent 70%), linear-gradient(180deg, #0b5a66 0%, #073c48 26%, #042029 60%, #020e13 100%); }
+.sc-rays { inset: -4% 0 auto; height: 88%; }
+.sc-rays i { position: absolute; top: 0; width: 34cqmax; height: 100%; background: linear-gradient(180deg, rgba(176,255,240,.24), transparent 88%); clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); transform-origin: 50% 0; animation: ray 15s ease-in-out infinite alternate; }
+.sc-rays i:nth-child(1) { left: -6cqmax; --r: 13deg; } .sc-rays i:nth-child(2) { left: 14cqmax; --r: 5deg; animation-duration: 21s; }
+.sc-rays i:nth-child(3) { left: 38cqmax; --r: -4deg; animation-duration: 18s; } .sc-rays i:nth-child(4) { left: 62cqmax; --r: -13deg; animation-duration: 24s; }
+@keyframes ray { from { transform: rotate(var(--r)); opacity: .35; } to { transform: rotate(calc(var(--r) * .4)); opacity: 1; } }
+.sc-jelly { width: clamp(26px, 22cqw, 150px); height: auto; opacity: .62; color: #ffb39f; animation: jelly 13s ease-in-out infinite alternate; }
+.sc-jelly:nth-of-type(2) { color: #8fe9df; animation-duration: 17s; }
+@keyframes jelly { from { transform: translateY(0) rotate(-4deg); } to { transform: translateY(-9cqh) rotate(5deg); } }
+.sc-bubbles, .sc-petals, .sc-flies { inset: 0; }
+.sc-bubbles i { position: absolute; bottom: -34px; width: var(--s); height: var(--s); border-radius: 50%; border: 1px solid rgba(206,255,248,.5); background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.55), transparent 38%); animation: bubble var(--d) linear var(--w) infinite; }
+@keyframes bubble { from { transform: translate(0, 0); opacity: 0; } 8% { opacity: .75; } 88% { opacity: .55; } to { transform: translate(var(--g), -106cqh); opacity: 0; } }
+[data-theme='samudra'] .play-btn.big { background: var(--a); color: var(--on-a); }
+[data-theme='samudra'] .slider .knob { width: 15px; height: 15px; background: var(--bg); border: 2.5px solid var(--text); box-shadow: none; }
+[data-theme='samudra'] .np-cover > .thumb { border-radius: 46px; box-shadow: inset 0 0 0 1px rgba(200,255,246,.3), 0 0 90px -14px rgba(96,226,214,.55), var(--shadow); }
+
+/* ---------------------------------------------------------------- Kota Malam */
+.sc-dusk { inset: 0; background: linear-gradient(180deg, #090616 0%, #150d2e 38%, #34154a 68%, #7c2c58 90%, #a9425c 100%); }
+.sc-skyline { left: 0; bottom: 0; width: 100%; height: min(38%, 380px); }
+.sc-rain { inset: -300px -10% -20px; opacity: .34; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='280' stroke='%23cfd8ff' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M20 10l-5 34M74 96l-6 40M128 24l-4 26M176 150l-6 38M46 190l-5 32M110 232l-5 34M156 70l-3 20M8 130l-3 20M90 20l-2 16' /%3E%3C/svg%3E") 0 0 / 200px 280px; animation: rain 1.15s linear infinite; }
+.sc-rain.two { opacity: .17; background-size: 130px 182px; animation: rain2 1.25s linear infinite; }
+@keyframes rain { to { transform: translate(-42px, 280px); } }
+@keyframes rain2 { to { transform: translate(-27px, 182px); } }
+[data-theme='kota'] :is(.h1, .h2, .np-title .t, .ld-door h2) { text-shadow: 0 0 22px color-mix(in srgb, var(--a) 60%, transparent); }
+[data-theme='kota'] .play-btn.big { background: color-mix(in srgb, var(--a) 14%, transparent); color: var(--a); border: 2.5px solid var(--a); box-shadow: 0 0 22px color-mix(in srgb, var(--a) 55%, transparent), inset 0 0 16px color-mix(in srgb, var(--a) 32%, transparent); }
+[data-theme='kota'] .dock-go span { box-shadow: 0 0 24px color-mix(in srgb, var(--a) 65%, transparent); }
+[data-theme='kota'] .np-cover > .thumb { box-shadow: 0 0 0 5px var(--bg), 0 0 0 7px var(--a), 0 0 0 10px var(--bg), 0 0 0 11.5px #6fe3ff, 0 0 54px 6px color-mix(in srgb, var(--a) 46%, transparent); }
+
+/* ---------------------------------------------------------------- Sakura */
+.sc-dawn { inset: 0; background: linear-gradient(180deg, #d3e4f3 0%, #efdfe8 34%, #fbe3e7 68%, #fdf1ee 100%); }
+.sc-branch { right: -3cqw; top: -1cqh; width: clamp(110px, 44cqw, 400px); height: auto; transform: scaleX(-1); }
+.sc-petals i { position: absolute; top: -5cqh; animation: petal var(--d) linear var(--w) infinite; }
+.sc-petals svg { display: block; width: calc(15px * var(--s)); height: auto; }
+@keyframes petal { from { transform: translate(0, 0) rotate(0); opacity: .9; } to { transform: translate(var(--g), 112cqh) rotate(var(--t)); opacity: .75; } }
+[data-theme='sakura'] .play-btn.big { background: var(--a); color: var(--on-a); }
+[data-theme='sakura'] .card:not(.round) .cover { border-radius: 38px 10px; }
+[data-theme='sakura'] .np-cover > .thumb { border-radius: 92px 18px; }
+[data-theme='sakura'] .song-row .thumb, [data-theme='sakura'] .mini .thumb { border-radius: 18px 5px; }
+:is([data-theme='sakura'], [data-theme='komik']) .home-top .tools { background: var(--elevated); border: 1px solid var(--line); border-radius: var(--pill); padding: 0 2px; margin-right: 0; }
+
+/* ---------------------------------------------------------------- Rimba */
+.sc-mist { inset: 0; background: radial-gradient(46% 24% at 74% 13%, rgba(238,246,208,.36), transparent 72%), linear-gradient(180deg, #132b25 0%, #1d3f35 28%, #29503f 48%, #14291f 78%, #0a1711 100%); }
+.sc-trees { left: 0; bottom: 0; width: 100%; }
+.sc-trees.t0 { height: 62%; color: #1d4034; } .sc-trees.t1 { height: 50%; color: #122b21; } .sc-trees.t2 { height: 40%; color: #0a1a12; }
+.sc-fog { left: -40%; top: 38%; width: 180%; height: 30%; background: radial-gradient(50% 50% at 50% 50%, rgba(214,234,216,.24), transparent); animation: fog 46s ease-in-out infinite alternate; }
+.sc-fog.two { top: 58%; height: 24%; opacity: .7; animation-duration: 62s; animation-direction: alternate-reverse; }
+@keyframes fog { from { transform: translateX(-9%); } to { transform: translateX(9%); } }
+.sc-flies i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #f6ffae; box-shadow: 0 0 10px 3px rgba(226,255,120,.6); animation: fly var(--d) ease-in-out var(--w) infinite alternate; }
+@keyframes fly { from { transform: translate(0, 0); opacity: 0; } 45% { opacity: 1; } to { transform: translate(var(--g), var(--u)); opacity: 0; } }
+[data-theme='rimba'] .play-btn.big { background: var(--a); color: var(--on-a); }
+[data-theme='rimba'] .np-cover > .thumb { box-shadow: 0 0 0 5px #4d3826, 0 0 0 6px #7b5d3e, 0 0 0 9px #33241a, 0 0 0 10px #7b5d3e, var(--shadow); }
+
+/* ---------------------------------------------------------------- Piksel */
+[data-theme='piksel'] { --u: 4px; --step: polygon(0 var(--u), var(--u) var(--u), var(--u) 0, calc(100% - var(--u)) 0, calc(100% - var(--u)) var(--u), 100% var(--u), 100% calc(100% - var(--u)), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - var(--u)) 100%, var(--u) 100%, var(--u) calc(100% - var(--u)), 0 calc(100% - var(--u)));
+  --disc: polygon(30% 0, 70% 0, 70% 8%, 84% 8%, 84% 16%, 92% 16%, 92% 30%, 100% 30%, 100% 70%, 92% 70%, 92% 84%, 84% 84%, 84% 92%, 70% 92%, 70% 100%, 30% 100%, 30% 92%, 16% 92%, 16% 84%, 8% 84%, 8% 70%, 0 70%, 0 30%, 8% 30%, 8% 16%, 16% 16%, 16% 8%, 30% 8%); }
+.sc-bands { inset: 0; background: linear-gradient(180deg, #12172f 0 24%, #161c3b 24% 42%, #1c234c 42% 58%, #272a5e 58% 70%, #3a3372 70% 80%, #553d80 80%); }
+.sc-px { inset: 0; width: 100%; height: 100%; }
+/* Bulannya di tempat kosong: sebelah sapaan di HP, di atas kotak lagu di laptop. */
+.sc-pxmoon { right: 7cqw; top: 6.8cqh; width: clamp(20px, 10cqw, 76px); height: auto; }
+@container (min-width: 900px) { .sc-pxmoon { right: 38cqw; top: 1.4cqh; } }
+.sc-pxcloud { width: clamp(24px, 24cqw, 150px); height: auto; opacity: .5; animation: pxcloud 64s steps(90) var(--w) infinite; }
+@keyframes pxcloud { from { transform: translateX(-40cqw); } to { transform: translateX(80cqw); } }
+[data-theme='piksel'] :is(.play-btn, .dock-go span, .nav-item.go span) { border-radius: 0; clip-path: var(--disc); }
+[data-theme='piksel'] .play-btn.big { background: var(--a); color: var(--on-a); }
+[data-theme='piksel'] :is(.np-cover > .thumb, .card:not(.round) .cover) { clip-path: var(--step); }
+[data-theme='piksel'] .np-cover > .thumb { --u: 10px; }
+[data-theme='piksel'] .card.round .cover { border-radius: 0; clip-path: var(--disc); }
+[data-theme='piksel'] :is(.icon-btn, .switch, .switch::after, .slider .track, .slider .fill, .mini .progress) { border-radius: 0; }
+[data-theme='piksel'] :is(.chart-row .n, .rank .n, .stat-big) { font-family: inherit; font-weight: 800; } /* angka 2 dan 5 huruf piksel mirip 8 */
+[data-theme='piksel'] .slider .knob { width: 10px; height: 18px; border-radius: 0; }
+[data-theme='piksel'] :is(.sheet, .np-card, .card-box, .player-bar, .sidebar, .side-panel, .mini) { border-width: 2px; }
+
+/* ---------------------------------------------------------------- Komik */
+.sc-ray { inset: 0; background: repeating-conic-gradient(from 3deg at 88% 6%, #ffe885 0 8deg, #ffdd55 8deg 16deg); }
+.sc-dots { left: -4%; bottom: -4%; width: 76%; height: 62%; opacity: .5; background: radial-gradient(circle, #f0594c 34%, transparent 37%) 0 0 / 15px 15px; -webkit-mask-image: radial-gradient(100% 100% at 0 100%, #000, transparent 72%); mask-image: radial-gradient(100% 100% at 0 100%, #000, transparent 72%); }
+.sc-dots.two { left: auto; right: -4%; bottom: 16%; width: 60%; height: 50%; opacity: .34; background: radial-gradient(circle, #19a3c4 34%, transparent 37%) 0 0 / 15px 15px; -webkit-mask-image: radial-gradient(100% 70% at 100% 60%, #000, transparent 74%); mask-image: radial-gradient(100% 70% at 100% 60%, #000, transparent 74%); }
+.sc-burst { right: -9cqmin; top: -10cqmin; width: clamp(40px, 46cqmin, 330px); height: auto; }
+[data-theme='komik'] :is(.card-box, .np-card, .player-bar, .sidebar, .side-panel, .mini, .btn, .chip, .pill, .seg, .play-btn.big, .banner, .field, .picker) { border: 2px solid #141414; }
+[data-theme='komik'] :is(.card-box, .np-card, .player-bar) { box-shadow: 4px 4px 0 #141414; }
+[data-theme='komik'] :is(.btn, .chip, .pill):not(:disabled) { box-shadow: 2px 2px 0 #141414; }
+[data-theme='komik'] .chips { padding-bottom: 12px; }
+[data-theme='komik'] .card:not(.round) .cover { border: 2.5px solid #141414; }
+[data-theme='komik'] .h1 { text-shadow: 3px 3px 0 #fff; }
+[data-theme='komik'] .song-row.playing { background: #fff; box-shadow: 0 0 0 2px #141414; }
+[data-theme='komik'] .dock-edge { background: #141414; opacity: 1; }
+[data-theme='komik'] .dock-go span { border: 2.5px solid #141414; box-shadow: 3px 3px 0 #141414; }
+[data-theme='komik'] .play-btn.big { background: var(--a); color: #fff; box-shadow: 4px 4px 0 #141414; }
+[data-theme='komik'] .np-cover > .thumb { border: 4px solid #141414; box-shadow: 9px 9px 0 #141414; transform: rotate(-1.4deg); }
+.np.moment :is(.np-card, .btn, .chip) { box-shadow: none; }
+
+/* Di layar pemutar cahaya sampulnya tipis saja, supaya gambar temanya tetap terlihat. */
+:is([data-theme='samudra'], [data-theme='kota'], [data-theme='rimba'], [data-theme='piksel']) .np-bg { opacity: .36; }
+:is([data-theme='sakura'], [data-theme='komik']) .np-bg { opacity: .16; }
+:is([data-theme='samudra'], [data-theme='kota'], [data-theme='rimba'], [data-theme='piksel'], [data-theme='sakura'], [data-theme='komik']) .np:not(.moment) .np-back::after { background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--bg) 26%, transparent) 46%, color-mix(in srgb, var(--bg) 80%, transparent) 100%); }
+
+/* Di laptop kanan layar pemutar itu liriknya: hiasan pojoknya mengecil dan menjauh. */
+@media (min-width: 900px) { .np .sc-pxmoon { right: 20cqw; width: 52px; } .np .sc-branch { width: 250px; } .np .sc-burst { width: 150px; } .np .sc-jelly { opacity: .3; } }
+
+/* Sampul berbingkai butuh ruang di sekelilingnya. */
+:is([data-theme='kota'], [data-theme='rimba'], [data-theme='komik']) .np-art { padding: 14px; }
+:is([data-theme='kota'], [data-theme='rimba'], [data-theme='komik']) .np-cover { max-width: calc(100% - 28px); max-height: calc(100% - 28px); }
+
+/* ---------------------------------------------------------------- tema buatan sendiri */
+.sc-own { inset: 0; }
+.sc-own > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--own-x, 50%) var(--own-y, 50%); filter: blur(var(--own-blur, 0)); }
+.sc-own.soft > :is(img, video) { transform: scale(1.12); }
+.sc-veil { inset: 0; background: var(--bg); opacity: var(--veil, .5); }
+[data-theme='own'] .play-btn.big { background: var(--a); color: var(--on-a); }
+/* Halo tipis seirama latarnya: tulisan tetap berbatas jelas di atas foto yang ramai. */
+:is([data-theme='own'] :is(.main, .np), .mk-phone) { text-shadow: 0 0 10px color-mix(in srgb, var(--bg) 60%, transparent), 0 1px 2px color-mix(in srgb, var(--bg) 45%, transparent); }
+[data-theme='own'] :is(.btn.primary, .chip.on, .play-btn, .switcher .on, .seg .on, .toast, .on-media) { text-shadow: none; }
+[data-theme='own'] .np-back::after { background: linear-gradient(180deg, transparent 38%, color-mix(in srgb, var(--bg) 62%, transparent) 100%); }
+[data-theme='own'] .bottom::before { background: linear-gradient(transparent, color-mix(in srgb, var(--bg) calc(36% + var(--veil) * 50%), transparent) 62%); }
+[data-theme='own'] .set-nav::before { background: color-mix(in srgb, var(--solid) 84%, transparent); }

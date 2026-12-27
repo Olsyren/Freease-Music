@@ -1,29 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { ThumbsDown } from 'lucide-react';
+import { Palette, ThumbsDown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { clearHistory, clearLyrics, setSkipped, skippedSongs, SKIP_DAYS, wipeEverything } from '../lib/db';
 import { useLibrary } from '../lib/hooks';
 import { looksLikeTv } from '../lib/remote';
-import { Artwork } from '../components/ui';
 import { exportBackup, importBackup } from '../lib/backup';
 import { EQ_FREQS, EQ_PRESETS, useSettings } from '../lib/settings';
 import { toast } from '../lib/toast';
 import { setKaraoke, setSleep, setSpeed, usePlayer } from '../player/player';
-import { floatingSupported, toggleMiniWindow, useLiveLyrics } from '../player/liveLyrics';
-import { ThemeCards, ThemeOptions } from '../components/ThemePicker';
-import { Picker, Switch } from '../components/ui';
+import { floatingSupported, onAndroid, toggleMiniWindow, useLiveLyrics } from '../player/liveLyrics';
+import { ClipRows } from '../components/ThemePicker';
+import { themeName } from '../theme/themes';
+import { Artwork, Picker, Row, Switch } from '../components/ui';
 import { hasDevVoice } from '../assistant/Assistant';
 
 const navSub = (m: 'auto' | 'pointer' | 'dpad') => m === 'dpad' ? 'Tombol arah remote memindah sorotan, OK memilih, Kembali menutup' : m === 'pointer' ? 'Sentuh, mouse, atau kursor remote; di keyboard panah = maju-mundur & volume' : `Otomatis — ${looksLikeTv() ? 'TV terdeteksi: memakai tombol arah remote' : 'HP/laptop: sentuh, mouse & pintasan keyboard'}`;
-
-function Row({ title, sub, children, onClick }: { title: string; sub?: string; children?: React.ReactNode; onClick?: () => void }) {
-  return (
-    <div className="set-row" onClick={onClick} style={{ cursor: onClick ? 'pointer' : undefined }}>
-      <div className="txt"><div className="title" style={{ fontWeight: 600 }}>{title}</div>{sub && <div className="sub">{sub}</div>}</div>
-      {children}
-    </div>
-  );
-}
 
 const hasNetInfo = !!(navigator as Navigator & { connection?: { type?: string } }).connection?.type;
 const mb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.round(n / 1e6)} MB`);
@@ -85,12 +76,9 @@ export default function Settings() {
 
       <GroupNav />
 
-      <div className="set-group">Tema</div>
-      <ThemeCards />
-      <ThemeOptions />
-
-      <div className="set-group">Layar pemutar</div>
-      <Row title="Latar momen dari klip" sub="Kalau lagunya punya video, bagian yang paling sering diputar ulang penontonnya bergerak di belakang layar pemutar. Lagu tanpa video memakai sampulnya. Mati sendiri saat hemat data atau sinyal lambat."><Switch label="Latar momen dari klip" on={s.momentBg} onChange={(v) => s.set({ momentBg: v })} /></Row>
+      <div className="set-group">Tampilan</div>
+      <Row title="Tema" sub={`${themeName(s.theme, s.owns)}. Pilih tema, buat sendiri dari foto atau video, dan pasangkan tema ke lagu`} onClick={() => nav('/tema')}><button className="btn sm"><Palette size={16} />Buka</button></Row>
+      <ClipRows />
       <Row title="Warna mengikuti sampul" sub="Latar layar pemutar memakai sampul lagu yang diputar"><Switch label="Warna mengikuti sampul" on={s.dynamicColor} onChange={(v) => s.set({ dynamicColor: v })} /></Row>
       <Row title="Cuplikan lirik di layar pemutar" sub="Baris yang sedang dinyanyikan tampil di bawah tombol pemutar; ketuk atau gulir untuk lirik penuh dan info lagu"><Switch label="Kartu lirik" on={s.showLyricsCard} onChange={(v) => s.set({ showLyricsCard: v })} /></Row>
       <Row title="Animasi & efek kaca" sub={s.effects === 'lite' ? 'Ringan: tanpa buram dan tanpa gerakan latar' : s.effects === 'full' ? 'Penuh: semua efek menyala' : 'Otomatis: penuh, dan ringan di TV atau HP yang lemah'}>
@@ -149,7 +137,7 @@ export default function Settings() {
           </div>
           <div className="eq">
             {EQ_FREQS.map((f, i) => (
-              <div className="band" key={f}>
+              <div className={`band ${s.eqBands[i] ? 'set' : ''}`} key={f}>
                 <span>{s.eqBands[i] > 0 ? '+' : ''}{s.eqBands[i]}</span>
                 <input type="range" min={-12} max={12} step={1} value={s.eqBands[i]} aria-label={`${f} Hz`} onChange={(e) => { const b = [...s.eqBands]; b[i] = Number(e.target.value); s.set({ eqBands: b }); }} />
                 <span>{f >= 1000 ? `${f / 1000}k` : f}</span>
@@ -157,13 +145,13 @@ export default function Settings() {
             ))}
           </div>
           <Row title={`Bass boost: +${s.bass} dB`} sub="Volume keseluruhan diturunkan otomatis supaya tidak pecah">
-            <input type="range" min={0} max={12} value={s.bass} onChange={(e) => s.set({ bass: Number(e.target.value) })} aria-label="Bass boost" />
+            <div className="set-range"><input type="range" min={0} max={12} value={s.bass} onChange={(e) => s.set({ bass: Number(e.target.value) })} aria-label="Bass boost" /></div>
           </Row>
         </div>
       )}
       <Row title="Mode Karaoke (beta)" sub="Masih jauh dari sempurna: vokal hanya dikurangi dengan trik audio di browser (tanpa AI), jadi musik bisa terdengar aneh/tipis dan vokal kadang masih terdengar. Karaoke AI yang bersih ada di app Android."><Switch label="Mode Karaoke" on={karaoke} onChange={setKaraoke} /></Row>
       <Row title={`Vokal asli tersisa: ${s.karaokeVocal}%`} sub="Naikkan untuk nyanyi bareng vokal aslinya yang dipelankan">
-        <input type="range" min={0} max={100} value={s.karaokeVocal} onChange={(e) => s.set({ karaokeVocal: Number(e.target.value) })} aria-label="Vokal asli" />
+        <div className="set-range"><input type="range" min={0} max={100} value={s.karaokeVocal} onChange={(e) => s.set({ karaokeVocal: Number(e.target.value) })} aria-label="Vokal asli" /></div>
       </Row>
 
       <div className="set-group">Video YouTube</div>
@@ -171,7 +159,7 @@ export default function Settings() {
         <Choice value={s.subtitleLang} onChange={(v) => s.set({ subtitleLang: v })} items={[['', 'Mati'], ['id', 'Indonesia'], ['orig', 'Asli']]} />
       </Row>
       <Row title={`Ukuran subtitle: ${s.subtitleSize}%`}>
-        <input type="range" min={80} max={160} step={10} value={s.subtitleSize} aria-label="Ukuran subtitle" onChange={(e) => s.set({ subtitleSize: Number(e.target.value) })} />
+        <div className="set-range"><input type="range" min={80} max={160} step={10} value={s.subtitleSize} aria-label="Ukuran subtitle" onChange={(e) => s.set({ subtitleSize: Number(e.target.value) })} /></div>
       </Row>
       <Row title="Lanjutkan menonton" sub="Video & lagu panjang (≥ 10 menit) diputar lagi dari posisi terakhir; daftarnya ada di Beranda"><Switch label="Lanjutkan menonton" on={s.resumeLong} onChange={(v) => s.set({ resumeLong: v })} /></Row>
 
@@ -187,7 +175,9 @@ export default function Settings() {
         sub={floatingSupported() ? 'Sampul, judul, dan lirik dalam jendela kecil yang tetap tampil saat browser ditinggal atau aplikasi lain dibuka' : 'Browser ini belum mendukung jendela mini (pakai Chrome atau Edge terbaru)'}
         onClick={() => void toggleMiniWindow()}
       />
-      {floatingSupported() && <Row title="Buka sendiri saat Freease ditinggal" sub="Muncul begitu kamu pindah aplikasi selagi lagu berjalan. Sebagian browser menahannya kalau layarnya tidak baru saja disentuh"><Switch label="Jendela mini otomatis" on={s.autoMini} onChange={(v) => s.set({ autoMini: v })} /></Row>}
+      {floatingSupported() && (onAndroid
+        ? <Row title="Ikut terbuka saat lagu diputar" sub="Android melarang browser yang sudah ditinggal membuka jendela baru, jadi jendelanya harus terbuka duluan. Nyalakan ini supaya ia muncul begitu kamu menekan putar, atau ketuk tombol Jendela di layar pemutar sebelum pindah aplikasi."><Switch label="Jendela mini otomatis" on={s.miniOnPlay} onChange={(v) => s.set({ miniOnPlay: v })} /></Row>
+        : <Row title="Buka sendiri saat Freease ditinggal" sub="Muncul begitu kamu pindah tab atau aplikasi selagi lagu berjalan, dan tertutup lagi saat kamu kembali. Sebagian browser menahannya kalau halamannya tidak baru saja disentuh"><Switch label="Jendela mini otomatis" on={s.autoMini} onChange={(v) => s.set({ autoMini: v })} /></Row>)}
 
       <div className="set-group">Freease Smart</div>
       <Row title="Suara jawaban" sub={voice === 'dev' ? 'Suara Dev (Olsyren)' : voice === 'tts' ? 'Suara browser' : 'Tanpa suara'}>
@@ -198,7 +188,7 @@ export default function Settings() {
       </Row>
 
       <div className="set-group">Privasi</div>
-      <Row title="Data kamu tersimpan di perangkat ini" sub="Riwayat, statistik, lagu disukai, playlist, unduhan, lirik offline, dan pengaturan disimpan di browser ini saja — tidak dikirim atau disimpan di server. Server hanya meneruskan lagu & lirik dan tidak mencatat apa yang kamu cari atau putar." />
+      <Row title="Data kamu tersimpan di perangkat ini" sub="Riwayat, statistik, lagu disukai, playlist, unduhan, lirik offline, tema buatanmu, dan pengaturan disimpan di browser ini saja — tidak dikirim atau disimpan di server. Server hanya meneruskan lagu & lirik dan tidak mencatat apa yang kamu cari atau putar." />
       <Row title="Hapus riwayat putar & tontonan" sub="Daftar “baru diputar”, statistik & rekap ikut kosong; lagu disukai dan playlist tetap ada" onClick={async () => {
         if (!confirm('Hapus semua riwayat putar di browser ini?')) return;
         await clearHistory();

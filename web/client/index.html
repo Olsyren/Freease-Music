@@ -16,9 +16,11 @@
         var o = JSON.parse(localStorage.getItem('freease-settings') || '{}'), t = (o.state || {}), h = new Date().getHours();
         var th = t.theme || (t.amoled ? 'hening' : 'kaca'), m = t.skyMood && t.skyMood !== 'auto' ? t.skyMood : h >= 5 && h < 9 ? 'pagi' : h >= 9 && h < 16 ? 'siang' : h >= 16 && h < 19 ? 'sore' : 'malam';
         var d = document.documentElement;
-        d.setAttribute('data-theme', th);
+        var own = (t.owns || []).filter(function (x) { return x.id === th; })[0];
+        d.setAttribute('data-theme', own ? 'own' : th.indexOf('own-') ? th : 'kaca');
         if (th === 'langit') d.setAttribute('data-mood', m);
-        d.setAttribute('data-scheme', th === 'piringan' || (th === 'langit' && (m === 'pagi' || m === 'siang')) ? 'light' : 'dark');
+        if (own) d.style.cssText = localStorage.getItem('freease-own-css') || '';
+        d.setAttribute('data-scheme', (own ? own.light : /^(piringan|sakura|komik)$/.test(th) || (th === 'langit' && (m === 'pagi' || m === 'siang'))) ? 'light' : 'dark');
       } catch (e) { /* bawaan */ }
     </script>
   </head>

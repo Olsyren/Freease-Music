@@ -2,7 +2,37 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export type ThemeId = 'kaca' | 'langit' | 'galaksi' | 'nusantara' | 'piringan' | 'hening';
+export type Mood = 'pagi' | 'siang' | 'sore' | 'malam';
+export type BuiltinTheme = 'kaca' | 'langit' | 'galaksi' | 'nusantara' | 'piringan' | 'hening' | 'samudra' | 'kota' | 'sakura' | 'rimba' | 'piksel' | 'komik';
+/** Isi `data-theme`; 'own' = tema buatan pengguna. */
+export type ThemeId = BuiltinTheme | 'own';
+/** Pilihan tema: bawaan, Langit dengan suasana tetap, atau buatan sendiri. */
+export type ThemeRef = BuiltinTheme | `langit-${Mood}` | `own-${string}`;
+
+/** Tema dari foto/video pengguna. Berkasnya di IndexedDB browser ini (lib/ownMedia), tidak pernah dikirim ke server. */
+export interface OwnTheme {
+  id: `own-${string}`;
+  name: string;
+  kind: 'foto' | 'video';
+  /** Tulisan gelap di atas latar terang. */
+  light: boolean;
+  /** Bagian gambar yang ditampilkan kalau tidak muat, 0..100. */
+  x: number; y: number;
+  /** Transparansi latar, 0 = gambar penuh, 100 = tinggal warnanya. */
+  fade: number;
+  /** Transparansi kotak, menu, dan bilah pemutar, 0 = padat, 100 = bening. */
+  clear: number;
+  blur: number; // px
+  /** null = diambil dari gambarnya (`tint`). */
+  accent: string | null;
+  font: OwnFont;
+  corner: 'siku' | 'sedang' | 'bulat';
+  /** Dari gambarnya: warna utama, dan bagian yang paling terang & paling gelap (untuk menjaga tulisannya terbaca). */
+  tint: string; hi: string; lo: string;
+}
+export type OwnFont = 'mona' | 'redhat' | 'unbounded' | 'marcellus' | 'caprasimo' | 'josefin' | 'tilt' | 'kiwi' | 'young' | 'pixel' | 'shantell';
+/** Lagu yang dipasangi tema sendiri. */
+export interface SongTheme { ref: ThemeRef; title: string; artist: string; thumbnail?: string | null }
 
 /** Warna aksen pilihan; -1 = bawaan tema, -2 = mengikuti sampul lagu. */
 export const ACCENTS = [
@@ -18,20 +48,27 @@ export const ACCENT_THEME = -1;
 export const ACCENT_COVER = -2;
 
 export interface Settings {
-  theme: ThemeId;
+  theme: ThemeRef;
+  owns: OwnTheme[];
+  /** Tema per lagu, menurut id lagunya. */
+  songThemes: Record<string, SongTheme>;
   /** Waktu untuk tema Langit; 'auto' = mengikuti jam. */
-  skyMood: 'auto' | 'pagi' | 'siang' | 'sore' | 'malam';
+  skyMood: 'auto' | Mood;
   accent: number;
   /** Kaca buram & latar bergerak: 'auto' = penuh kecuali di TV dan HP bermemori kecil. */
   effects: 'auto' | 'full' | 'lite';
-  /** Potongan klip lagu sebagai latar layar pemutar. */
+  /** Cuplikan video lagu sebagai latar layar pemutar. */
   momentBg: boolean;
+  /** Cuplikannya mengalah di tema buatan sendiri dan di lagu yang dipasangi tema. */
+  themeFirst: boolean;
   /** Gelembung lirik yang bisa digeser di atas semua halaman. */
   bubble: boolean;
   /** Letak lirik melayang (bagian dari ukuran layar); null = belum pernah digeser. */
   bubbleAt: { x: number; y: number } | null;
-  /** Buka jendela mini sendiri saat Freease ditinggal (kalau browsernya bisa). */
+  /** Buka jendela mini sendiri saat Freease ditinggal (laptop; Android melarangnya). */
   autoMini: boolean;
+  /** Android: jendela mini ikut terbuka saat lagu diputar, sebelum Freease ditinggal. */
+  miniOnPlay: boolean;
   autoplay: boolean;
   eqEnabled: boolean;
   eqBands: number[]; // dB untuk 10 band
@@ -99,13 +136,17 @@ export const useSettings = create<Settings>()(
   persist(
     (set) => ({
       theme: 'kaca',
+      owns: [],
+      songThemes: {},
       skyMood: 'auto',
       accent: ACCENT_THEME,
       effects: 'auto',
       momentBg: true,
+      themeFirst: true,
       bubble: false,
       bubbleAt: null,
       autoMini: true,
+      miniOnPlay: false,
       autoplay: true,
       eqEnabled: false,
       eqBands: EQ_PRESETS.Datar,

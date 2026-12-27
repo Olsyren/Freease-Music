@@ -10,7 +10,7 @@ import { AddToPlaylistSheet, SongMenu, Toast } from './components/Menus';
 import { BottomNav, MiniPlayer, PlayerBar, SidePanel, Sidebar } from './components/Shell';
 import { NowPlaying } from './components/NowPlaying';
 import { LyricBubble } from './components/LyricBubble';
-import { ThemeSheet } from './components/ThemePicker';
+import { SongThemeSheet } from './components/ThemePicker';
 import { Scene } from './theme/Scene';
 import { ThemeRoot } from './theme/themes';
 import { WaitNotice } from './components/WaitNotice';
@@ -19,6 +19,7 @@ import { RowArrows } from './components/RowArrows';
 import { SubtitleOverlay } from './components/SubtitleOverlay';
 import './player/sponsor';
 import './player/resume';
+import './player/awake';
 import { useUi } from './components/uiState';
 import Home from './pages/Home';
 import Search, { Category } from './pages/Search';
@@ -26,6 +27,8 @@ import Library, { Downloads, HistoryPage, Liked, LocalPlaylistPage, SmartPage } 
 import { Artist, RemotePlaylist, SharedSong } from './pages/Browse';
 import Stats from './pages/Stats';
 import Settings from './pages/Settings';
+import Themes from './pages/Themes';
+import ThemeMaker from './pages/ThemeMaker';
 import Profile from './pages/Profile';
 import LocalFiles from './pages/LocalFiles';
 import Landing from './Landing';
@@ -113,6 +116,9 @@ function Shell() {
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/stats" element={<Stats />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/tema" element={<Themes />} />
+          <Route path="/tema/buat" element={<ThemeMaker key="baru" />} />
+          <Route path="/tema/ubah/:id" element={<ThemeMaker />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/local" element={<LocalFiles />} />
           <Route path="/smart/:kind" element={<SmartPage />} />
@@ -190,7 +196,7 @@ export default function App() {
       )}
       <WaitNotice />
       {phase === 'ready' && <LyricBubble />}
-      <ThemeSheet />
+      <SongThemeSheet />
     </BrowserRouter>
   );
 }

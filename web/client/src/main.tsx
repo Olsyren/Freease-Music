@@ -15,7 +15,7 @@ let ready = false;
 let played = 0;
 usePlayer.subscribe((s, p) => { if (s.playing || p.playing) played = Date.now(); });
 const install = () => {
-  const busy = [...document.querySelectorAll<HTMLMediaElement>('video, audio')].some((m) => !m.paused) || usePlayer.getState().playing
+  const busy = [...document.querySelectorAll<HTMLMediaElement>('video, audio')].some((m) => !m.paused && !m.closest('[aria-hidden]')) || usePlayer.getState().playing
     || /^\/stream\/(watch|read)\//.test(location.pathname);
   if (ready && !busy && Date.now() - played > 600_000 && (document.hidden || Date.now() - opened < 10_000)) void update(true);
 };

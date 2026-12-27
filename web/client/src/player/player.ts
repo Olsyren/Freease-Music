@@ -446,9 +446,11 @@ async function recover() {
   if (token !== loadToken || !recovering) return;
   if (r.gone) return failAndSkip('Lagu ini sudah tidak ada di YouTube — dilewati');
   const { ytPlayer } = useSettings.getState();
-  const own = ytPlayer === 'on' && get().playing && !isAudius(s.id);
+  // Layar mati: pemutar resmi YouTube tidak boleh bunyi di sana dan tidak ada yang bisa menjawab pertanyaan.
+  const seen = !document.hidden && get().playing && !isAudius(s.id);
+  const own = ytPlayer === 'on' && seen;
   if (r.blocked && own) return startOfficial(s);
-  if (r.blocked && ytPlayer === 'ask' && get().playing && !isAudius(s.id)) { set({ buffering: false, waiting: { why: 'ask', until: 0 } }); return; }
+  if (r.blocked && ytPlayer === 'ask' && seen) { set({ buffering: false, waiting: { why: 'ask', until: 0 } }); return; }
   if (r.blocked && (r.long || (r.retryAfter ?? 0) > LONG_BLOCK)) return failAndSkip('YouTube sedang menolak lagu ini, dicarikan yang bisa diputar', true);
   tries++;
   const why: WaitWhy = r.why ?? (r.blocked ? 'blocked' : r.busy ? 'busy' : 'error');
@@ -519,7 +521,7 @@ let resumedAfterHide = true;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); resumedAfterHide = false; return; }
   wakeAudio();
-  if (get().waiting?.why === 'network') retryNow();
+  if (/network|blocked/.test(get().waiting?.why ?? '')) retryNow();
 });
 media.addEventListener('playing', () => { failStreak = 0; stallAt = { t: -1, since: Date.now() }; set(pausing ? { buffering: false } : { playing: true, buffering: false }); });
 media.addEventListener('pause', () => {

@@ -163,11 +163,27 @@ playVideo(){if(this.s!==1)this.st(1)}pauseVideo(){if(this.s===1)this.st(2)}stopV
 window.host=()=>document.querySelector('.video-host');window.kotak=e=>e.getBoundingClientRect();window.utuh=()=>{const r=kotak(host());return getComputedStyle(host()).display!=='none'&&r.width>=200&&r.height>=200&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight};
 window.timpa=q=>{const a=kotak(host()),e=document.querySelector(q),b=e&&kotak(e);return !!b&&b.width>0&&Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1};`;
 
+/** Halaman membuat tema: mengirim berkas, menggeser penggeser, dan melihat latar yang terpasang. */
+const MAKE = `const gambar=(a,b)=>new Promise(f=>{const c=document.createElement('canvas');c.width=900;c.height=600;const g=c.getContext('2d');g.fillStyle=a;g.fillRect(0,0,900,600);g.fillStyle=b;g.fillRect(0,330,900,270);c.toBlob(x=>f(new File([x],'pantai.png',{type:'image/png'})),'image/png')});
+const kirim=async f=>{const d=new DataTransfer();d.items.add(f);const e=document.querySelector('input[type=file]');e.files=d.files;e.dispatchEvent(new Event('change',{bubbles:true}));const t=performance.now();for(let i=0;i<4&&!await T.until(()=>document.querySelector('.mk-phone'));i++);if(!document.querySelector('.mk-phone'))throw Error('pratinjau tidak muncul dalam '+Math.round(performance.now()-t)+' ms, layarnya: '+document.querySelector('.main').innerText.slice(0,90)+' '+T.toast())};
+const atur=(n,v)=>{const e=document.querySelector('.mk-form [aria-label="'+n+'"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}))};
+const latar=()=>{const i=document.querySelector('#root > .scene .sc-own img');return i&&i.complete&&i.naturalWidth>100?'foto':''};`;
 // ---- Tampilan
-const THEMES = ['kaca', 'langit', 'galaksi', 'nusantara', 'piringan', 'hening'];
+const THEMES = ['kaca', 'langit', 'galaksi', 'nusantara', 'piringan', 'hening', 'samudra', 'kota', 'sakura', 'rimba', 'piksel', 'komik'];
+const HALVES = [THEMES.slice(0, 6), THEMES.slice(6)], THIRDS = [0, 4, 8].map((i) => THEMES.slice(i, i + 4));
 const prefs = (state) => `localStorage['freease-settings']=JSON.stringify({state:${JSON.stringify(state)},version:3});`;
 const LONG = { ...song(0), title: 'Judul Lagu yang Sengaja Dibuat Sangat Panjang Sekali (Original Motion Picture Soundtrack)', artist: 'Nama Artis yang Panjang, Artis Kedua, Artis Ketiga' };
 const QUEUE = `localStorage['freease-queue']=JSON.stringify({queue:${JSON.stringify([LONG, ...songs(8, 1)])},index:0,from:''});`;
+/** Jendela mini tiruan: P = berapa kali dibuka, X = ditutup, H(v) = halaman ditinggal/kembali. */
+const PIP = `Object.defineProperty(Document.prototype,'pictureInPictureEnabled',{get:()=>true});window.P=0;window.X=0;let kecil=null;Object.defineProperty(document,'pictureInPictureElement',{get:()=>kecil});
+HTMLVideoElement.prototype.requestPictureInPicture=async function(){P++;if(window.LAMBAT)await T.z(LAMBAT);kecil=this};document.exitPictureInPicture=async()=>{X++;const v=kecil;kecil=null;v.dispatchEvent(new Event('leavepictureinpicture'))};
+window.H=v=>{Object.defineProperty(document,'hidden',{value:v,configurable:true});document.dispatchEvent(new Event('visibilitychange'))};`;
+const ANDROID = `Object.defineProperty(Navigator.prototype,'userAgent',{get:()=>'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'});`;
+/** Android 17: begitu sesi suara putus di layar mati, suara baru ditolak diam-diam. Nada penjaganya dicatat di SIAGA. */
+const LAYAR_MATI = `${ANDROID}window.H=v=>{Object.defineProperty(document,'hidden',{value:v,configurable:true});document.dispatchEvent(new Event('visibilitychange'))};
+const A=window.Audio,putar=HTMLMediaElement.prototype.play;window.Audio=function(...a){const e=new A(...a);if(/^blob:/.test(a[0]))window.SIAGA=e;return e};let putus=false;document.addEventListener('ended',()=>{putus=document.hidden&&(!window.SIAGA||SIAGA.paused)},true);
+HTMLMediaElement.prototype.play=function(){return putus&&document.hidden?new Promise(()=>{}):putar.call(this)};`;
+const KEMBALI = `const kembali=async()=>{history.back();await T.z(500);return location.pathname};const ketuk=async(q,t)=>{const c=()=>[...document.querySelectorAll(q)].find(e=>!t||e.textContent.includes(t));await T.until(c);c().click();await T.z(250)};`;
 const goto = async (p, url, pre, ready) => {
   await p.ev(`${pre}window.LAMA=1;setTimeout(()=>location.assign(${JSON.stringify(url)}),0)`);
   for (let i = 0; i < 100; i++) { await sleep(50); if (await p.ev(`return !window.LAMA&&!!document.querySelector('${ready}')`).catch(() => false)) return; }
@@ -182,14 +198,15 @@ const x=harus.filter(n=>!bagian.some(b=>b[0]===n)).map(n=>'tanpa '+n);bagian.for
 bagian.slice(i+1).forEach(([m,b])=>{const w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(n!==m&&w>1&&h>1)x.push(n+' menimpa '+m+' '+Math.round(w)+'x'+Math.round(h))})});return x.join(', ')};
 const POKOK=['saklar','judul','bilah','tombol','ekstra'];`;
 const MAIN = `document.querySelector('.np-controls .play-btn').click();await T.until(()=>T.on()&&document.querySelector('.np-top .seg'));await T.z(60);await diam('.tonearm');`;
-const neat = (w, h) => async () => {
+const neat = (w, h, themes, clip) => async () => {
   const p = await open('/music', QUEUE, [w, h]);
   const out = [];
-  for (const theme of THEMES) {
+  for (const theme of themes) {
     await goto(p, '/music', prefs({ theme }), '.page');
     const bad = await p.ev(`${OPEN_NP}${MAIN}${CLASH}return cek([...POKOK,'sampul'])`);
     if (bad) out.push(`${theme}: ${bad}`);
   }
+  if (!clip) return out.join(' | ') || 'rapi';
   // Mode Video, dan latar momen (sampulnya mengecil ke samping judul di HP tegak).
   await goto(p, '/music?momen', prefs({ theme: 'kaca' }), '.page');
   const bad = await p.ev(`${OPEN_NP}${MAIN}${CLASH}const o=[];for(let i=0;i<120&&!document.querySelector('.np.moment');i++)await T.z(100);o.push(document.querySelector('.np.moment')?cek(POKOK):'klip tidak muncul');
@@ -202,10 +219,10 @@ const ADD = `const urut=()=>T.q().queue.map(x=>Number(x.id.slice(7))).join(),bar
 const ketuk=async t=>{await T.until(()=>baris(t));baris(t).click();await T.z(500)},pilih=async t=>{[...document.querySelectorAll('.qa .seg button')].find(b=>b.textContent===t).click();await T.z(150)};
 const cari=async v=>{const e=document.querySelector('.qa input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));await T.z(60);e.form.requestSubmit();await T.until(()=>document.querySelector('.qa-row'))};
 const tambah=async()=>{await T.until(()=>document.querySelector('.add-queue'));document.querySelector('.add-queue').click();await T.until(()=>document.querySelector('.qa input'))};`;
-const addFits = (w, h, extra = []) => async () => {
+const addFits = (w, h, themes, extra = []) => async () => {
   const p = await open('/music', QUEUE, [w, h]);
   const out = [];
-  for (const [theme, watch] of [...THEMES.map((t) => [t, false]), ...extra]) {
+  for (const [theme, watch] of [...themes.map((t) => [t, false]), ...extra]) {
     const pre = watch ? `localStorage['freease-queue']=JSON.stringify({queue:${JSON.stringify(songs(4).map((x) => ({ ...x, yt: true })))},index:0,from:''});` : '';
     await goto(p, '/music', prefs({ theme }) + pre, '.page');
     const bad = await p.ev(`${ADD}await T.until(()=>document.querySelector('.mini'));document.querySelector('.mini').click();await T.until(()=>document.querySelector('.np'));await T.z(400);
@@ -219,11 +236,11 @@ const addFits = (w, h, extra = []) => async () => {
   }
   return out.join(' | ') || 'muat';
 };
-const PAGES = ['/music', '/search', '/library', '/liked', '/settings', '/stats', '/profile', '/stream', '/stream/anime', '/stream/komik', '/stream/jadwal', '/stream/koleksi', '/'];
-const themed = (theme) => async () => {
+const PAGES = ['/music', '/search', '/library', '/liked', '/settings', '/tema', '/tema/buat', '/stats', '/profile', '/stream', '/stream/anime', '/stream/komik', '/stream/jadwal', '/stream/koleksi', '/'];
+const themed = (theme, pages) => async () => {
   const p = await open('/music', QUEUE + prefs({ theme }), [360, 640]);
   const out = [];
-  for (const url of PAGES) {
+  for (const url of pages) {
     await goto(p, url, '', url === '/' ? '.scene' : '.page');
     const bad = await p.ev(`await T.z(120);const h=document.documentElement,s=document.querySelector('.scene')?.getBoundingClientRect(),m=document.querySelector('.main')||h,x=[];
       if(h.dataset.theme!=='${theme}')x.push('temanya '+h.dataset.theme);if(!s||s.width<innerWidth||s.height<innerHeight)x.push('latar tema tidak penuh');
@@ -276,6 +293,19 @@ const tests = [
   ['jeda selagi menunggu: tidak mulai sendiri', 'false false', run('/search?q=batas-lain', `T.row(0).click();await T.until(()=>document.querySelector('.wait-note')||T.on());T.pp().click();await T.z(400);return T.on()+' '+!!document.querySelector('.wait-note')`)],
   ['lagu berikutnya disiapkan sebelum habis, lalu langsung bunyi', 'AUDIO blob: Lagu 1 true', run('/search?q=a', `${PLAY}T.m().currentTime=30;await T.z(3000);T.btn('Berikutnya').click();await T.until(()=>T.au()==='Lagu 1'&&T.m().currentTime>0);return T.m().tagName+' '+T.m().src.slice(0,5)+' '+T.ui()+' '+T.on()`)],
   ['habis di layar mati: pindah ke lagu berikutnya', 'Lagu 1 true', run('/search?q=a', `${PLAY}H(true);T.m().currentTime=30;await T.z(2500);T.m().currentTime=59.5;await T.until(()=>T.au()==='Lagu 1'&&T.on()&&T.m().currentTime>0);return T.ui()+' '+T.on()`, `window.H=v=>{Object.defineProperty(document,'hidden',{value:v,configurable:true});document.dispatchEvent(new Event('visibilitychange'))};`)],
+  ['Android, lagu habis di layar mati: sesi suara tidak putus, lagu berikutnya bunyi; dijeda: penjaganya ikut diam', 'Lagu 1 true berulang | true true | true false', run('/search?q=a', `${PLAY}H(true);T.m().currentTime=30;await T.z(2500);T.m().currentTime=59.5;await T.until(()=>T.au()==='Lagu 1'&&T.on()&&T.m().currentTime>0);
+    const o=[T.ui()+' '+T.on()+' '+(window.SIAGA?.loop?'berulang':'tanpa penjaga')];H(false);T.pp().click();await T.until(()=>!T.on());o.push(!T.on()+' '+!!window.SIAGA?.paused);T.pp().click();await T.until(()=>T.on());await T.z(100);o.push(T.on()+' '+(window.SIAGA?.paused??'tanpa penjaga'));return o.join(' | ')`, LAYAR_MATI)],
+  ['Android, YouTube menolak di layar mati: tidak bertanya ke layar yang tertutup, lanjut ke lagu yang bisa', 'Lagu 2 true tidak bertanya', run('/search?q=tolak', `${PLAY}H(true);T.m().currentTime=59.5;for(let i=0;i<3&&!await T.until(()=>T.ui()==='Lagu 2'&&T.on()&&T.m().currentTime>0);i++);return T.ui()+' '+T.on()+' '+(document.querySelector('.wait-note.ask')?'bertanya':'tidak bertanya')`, LAYAR_MATI)],
+  ['Tombol kembali: lembar, lirik, dan layar pemutar ditutup satu per satu, baru pindah halaman', 'lembar tutup /tema | lirik tutup pemutar ada /tema | pemutar tutup /tema | /settings', async () => {
+    const p = await open('/settings', QUEUE, [390, 844]);
+    return p.ev(`${KEMBALI}const ada=q=>!!document.querySelector(q),o=[];await ketuk('.set-row','Pilih tema');await ketuk('.st-now .btn');if(!ada('.sheet .st'))return 'lembar tidak terbuka';let u=await kembali();o.push((ada('.sheet')?'lembar masih ada ':'lembar tutup ')+u);
+      ${OPEN_NP}await T.z(100);await ketuk('.np-extra [aria-label="Lirik"]');const lirik='.np-extra [aria-label="Lirik"].on';if(!ada(lirik))return 'lirik tidak terbuka';u=await kembali();o.push((ada(lirik)?'lirik masih ada ':'lirik tutup ')+(ada('.np')?'pemutar ada ':'pemutar hilang ')+u);u=await kembali();o.push((ada('.np')?'pemutar masih ada ':'pemutar tutup ')+u);o.push(await kembali());return o.join(' | ')`);
+  }],
+  ['Tombol kembali: ditutup lewat tombolnya atau pindah halaman dari dalam lembar, tidak ada tekanan yang terbuang', '/playlist /library /settings | /settings', async () => {
+    const p = await open('/settings', QUEUE, [390, 844]);
+    return p.ev(`${KEMBALI}const o=[];await ketuk('.dock-item','Koleksi');await ketuk('.main .btn','Playlist');const e=document.querySelector('.sheet input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'Uji');e.dispatchEvent(new Event('input',{bubbles:true}));await T.z(60);e.form.requestSubmit();await T.until(()=>/^\\/playlist/.test(location.pathname));await T.z(300);
+      o.push(location.pathname.slice(0,9),await kembali(),await kembali());await ketuk('.set-row','Pilih tema');await ketuk('.st-now .btn');document.querySelector('.st-top .btn').click();await T.z(400);o.push('|',await kembali());return o.join(' ')`);
+  }],
   ['dijeda browser saat aplikasi ditinggal: lanjut; dijeda lagi sesudahnya: tetap jeda', 'true false', run('/search?q=a', `${PLAY}H(true);T.m().pause();await T.z(400);const a=T.on();T.m().pause();await T.z(400);return a+' '+T.on()`, `window.H=v=>{Object.defineProperty(document,'hidden',{value:v,configurable:true});document.dispatchEvent(new Event('visibilitychange'))};`)],
   ['acak dimatikan: tampilan sama dengan audio', 'true', run('/search?q=a', `${PLAY}T.btn('Acak').click();await T.z(100);for(let i=0;i<8;i++){T.btn('Berikutnya').click();await T.z(200)}T.btn('Acak').click();await T.z(300);return String(T.ui()===T.au()&&T.q().queue[T.q().index].title===T.ui())`)],
   ['acak dimatikan: urutan asli kembali, lagu tambahan tetap ada', '0,1,2,3,4,5,4', run('/search?q=a', `${PLAY}T.btn('Acak').click();await T.z(200);T.row(4).dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));await T.z(200);[...document.querySelectorAll('.sheet-item')].find(e=>e.textContent==='Tambahkan ke antrean').click();await T.z(200);T.btn('Acak').click();await T.z(200);return T.q().queue.map(x=>x.title.slice(5)).join()`)],
@@ -395,8 +425,65 @@ const tests = [
     }
     return out.join(' | ') || 'benar';
   }],
-  ...[[320, 568], [360, 640], [390, 844], [844, 390], [820, 1180]].map(([w, h]) => [`Tampilan: layar pemutar ${w}x${h} tidak bertumpuk di enam tema`, 'rapi', neat(w, h)]),
-  ...THEMES.map((t) => [`Tampilan: tema ${t} berlaku di semua halaman`, 'ikut tema', themed(t)]),
+  ...[[320, 568], [360, 640], [390, 844], [844, 390], [820, 1180]].flatMap(([w, h]) => [...THIRDS, []].map((themes) => [`Tema: layar pemutar ${w}x${h} tidak bertumpuk di ${themes.join(', ') || 'mode Video dan latar momen'}`, 'rapi', neat(w, h, themes, !themes.length)])),
+  ...THEMES.flatMap((t) => [['Musik dan pengaturan', PAGES.slice(0, 8)], ['Profil, Stream, dan muka', PAGES.slice(8)]].map(([n, pages]) => [`Tema: ${t} berlaku di halaman ${n}`, 'ikut tema', themed(t, pages)])),
+  ['Tema: dipilih di halamannya sendiri, dibuka dari Pengaturan, dan diingat', 'halaman 12 komik komik', async () => {
+    const p = await open('/settings', QUEUE, [390, 844]);
+    return p.ev(`const o=[];if(document.querySelector('.tp'))o.push('masih menumpuk di Pengaturan');[...document.querySelectorAll('.set-row')].find(e=>e.querySelector('.title').textContent==='Tema').click();await T.until(()=>document.querySelector('.themes .tp'));
+      o.push(location.pathname==='/tema'?'halaman':location.pathname,document.querySelectorAll('.themes .tp').length);document.querySelector('.tp [aria-label="Komik"]').click();await T.until(()=>document.documentElement.dataset.theme==='komik');
+      o.push(document.documentElement.dataset.theme,JSON.parse(localStorage['freease-settings']).state.theme);return o.join(' ')`);
+  }],
+  ['Tema: per lagu: dipasang dari menu lagu, berlaku selama lagunya diputar, ikut di link berbagi, bisa dilepas', 'galaksi piksel galaksi piksel piksel langit-malam langit malam galaksi 0', async () => {
+    const p = await open('/search?q=a', prefs({ theme: 'galaksi' }));
+    const tema = `const h=document.documentElement.dataset,o=[];const pilih=async(i,n)=>{T.row(i).querySelector('.menu-btn').click();await T.until(()=>document.querySelector('.sheet-item'));[...document.querySelectorAll('.sheet-item')].find(e=>e.textContent==='Tema untuk lagu ini').click();await T.until(()=>document.querySelector('.st .tp'));document.querySelector('.st [aria-label="'+n+'"]').click();await T.z(100)},tutup=async()=>{document.querySelector('.st-top .btn').click();await T.z(100)};
+      const lagu=n=>T.until(()=>T.on()&&T.ui()==='Lagu '+n&&T.m().currentTime>0);`;
+    return p.ev(`${tema}await pilih(1,'Piksel');await tutup();o.push(h.theme);T.row(1).click();await lagu(1);await T.until(()=>h.theme==='piksel');o.push(h.theme);T.row(2).click();await lagu(2);await T.until(()=>h.theme!=='piksel');o.push(h.theme);
+      let u='';Object.defineProperty(navigator,'share',{value:async d=>{u=d.url},configurable:true});T.row(1).querySelector('.menu-btn').click();await T.until(()=>document.querySelector('.sheet-item'));[...document.querySelectorAll('.sheet-item')].find(e=>e.textContent==='Bagikan').click();await T.until(()=>u);o.push(new URL(u).searchParams.get('t'));
+      T.row(1).click();await lagu(1);await T.until(()=>h.theme==='piksel');o.push(h.theme);await pilih(1,'Langit');await T.until(()=>document.querySelector('.st [aria-label="Waktu langit"]'));[...document.querySelectorAll('.st [aria-label="Waktu langit"] .chip')].find(e=>e.textContent==='Malam').click();await T.until(()=>h.mood==='malam');
+      o.push(JSON.parse(localStorage['freease-settings']).state.songThemes['${id(1)}'].ref,h.theme,h.mood);document.querySelector('.st > .chip').click();await T.until(()=>h.theme==='galaksi');await tutup();o.push(h.theme,Object.keys(JSON.parse(localStorage['freease-settings']).state.songThemes).length);return o.join(' ')`);
+  }],
+  ['Tema: dari foto sendiri: warnanya diambil, tulisannya dijaga, tetap ada sesudah dimuat ulang, dan bisa dihapus', 'dipudarkan pratinjau own foto terang:dark | own foto 0.9 tetap | sampul tidak menutupi | foto pudar 0 0 | kaca 0 hilang', async () => {
+    const p = await open('/tema/buat', QUEUE, [390, 844]);
+    const out = [];
+    out.push(await p.ev(`${MAKE}const o=[];await kirim(await gambar('#f4f6f8','#3f7fd0'));await T.until(()=>document.querySelector('.mk-phone .sc-own img'));const f=()=>Number(document.querySelector('[aria-label="Transparansi latar"]').value);
+      const g=document.querySelectorAll('.mk .tp-opt .chip');[...g].find(e=>e.textContent==='Terang di latar gelap').click();await T.z(60);atur('Transparansi latar',10);await T.until(()=>document.querySelector('.mk-warn'));document.querySelector('.mk-warn .btn').click();await T.until(()=>!document.querySelector('.mk-warn'));o.push(f()>10?'dipudarkan':'tetap '+f());
+      atur('Transparansi kotak & menu',10);await T.z(60);o.push(/0?\\.9\\)/.test(document.querySelector('.mk-phone').style.getPropertyValue('--elevated'))?'pratinjau':document.querySelector('.mk-phone').style.getPropertyValue('--elevated'));
+      document.querySelector('.mk-end .primary').click();await T.until(()=>location.pathname==='/tema'&&document.documentElement.dataset.theme==='own');await T.until(()=>latar());const h=document.documentElement.dataset;o.push(h.theme,latar(),'terang:'+h.scheme);return o.join(' ')`));
+    await goto(p, '/music', '', '.page');
+    out.push(await p.ev(`${MAKE}await T.until(()=>latar());const s=document.documentElement.style;return [document.documentElement.dataset.theme,latar(),s.getPropertyValue('--elevated').match(/([\\d.]+)\\)$/)[1],/^#/.test(s.getPropertyValue('--bg'))?'tetap':'warnanya hilang'].join(' ')`));
+    out.push(await p.ev(`${OPEN_NP}await T.until(()=>document.querySelector('.np .sc-own img'));return document.querySelector('.np-bg')?'sampul menutupi foto':'sampul tidak menutupi'`));
+    await goto(p, '/tema', '', '.tp-edit');
+    out.push(await p.ev(`await T.until(()=>document.querySelector('.tp .sc-own img')?.complete);await T.z(900);const buram=()=>[...document.querySelectorAll('.sc-own img')].filter(e=>getComputedStyle(e).opacity!=='1').length;const a=buram();document.documentElement.classList.add('lite');await T.z(60);return 'foto pudar '+a+' '+buram()`));
+    out.push(await p.ev(`window.confirm=()=>true;document.querySelector('.tp-edit').click();await T.until(()=>document.querySelector('.mk-end'));[...document.querySelectorAll('.mk-end .btn')].at(-1).click();await T.until(()=>document.documentElement.dataset.theme==='kaca');await T.z(200);
+      const d=await new Promise(f=>{const r=indexedDB.open('freease-tema');r.onsuccess=()=>f(r.result)}),n=await new Promise(f=>{const r=d.transaction('media').objectStore('media').count();r.onsuccess=()=>f(r.result)});return [document.documentElement.dataset.theme,n,document.documentElement.style.getPropertyValue('--elevated')?'warna sisa':'hilang'].join(' ')`));
+    return out.join(' | ');
+  }],
+  ['Tema: sesudah disimpan, tombol kembali keluar dari halaman Tema, tidak masuk lagi ke pembuatnya', '/tema own /settings', async () => {
+    const p = await open('/settings', QUEUE, [390, 844]);
+    return p.ev(`${MAKE}${KEMBALI}await ketuk('.set-row','Pilih tema');await ketuk('.tp-make');await kirim(await gambar('#20304a','#e08a50'));document.querySelector('.mk-end .primary').click();await T.until(()=>location.pathname==='/tema');await T.z(300);return location.pathname+' '+document.documentElement.dataset.theme+' '+await kembali()`);
+  }],
+  ...[[320, 568], [360, 640], [844, 390]].map(([w, h]) => [`Tema: pembuat tema di layar ${w}x${h}: tiap penggeser bisa disentuh, tidak tertutup pratinjaunya`, 'bisa', async () => {
+    const p = await open('/tema/buat', QUEUE, [w, h]);
+    return p.ev(`${MAKE}await kirim(await gambar('#20304a','#e08a50'));const o=[],kena=(e,n)=>{e.scrollIntoView({block:'center',behavior:'instant'});const r=e.getBoundingClientRect();for(const x of [.1,.5,.9]){const k=document.elementFromPoint(r.left+r.width*x,r.top+r.height/2);if(k!==e&&!e.contains(k))o.push(n+' tertutup '+(k?.className||k?.tagName))}if(r.left<0||r.right>innerWidth+.5)o.push(n+' keluar layar')};
+      for(const e of document.querySelectorAll('.mk-form input[type=range]'))kena(e,e.getAttribute('aria-label'));for(const e of document.querySelectorAll('.mk-form button,.mk-head .field,.mk-head .btn'))kena(e,e.textContent||e.title||'isian');
+      const k=document.querySelector('.mk-phone').getBoundingClientRect(),d=document.querySelector('.mk-dock').getBoundingClientRect();if(d.bottom>k.bottom)o.push('menu pratinjau terpotong');const m=document.querySelector('.main');if(m.scrollWidth>m.clientWidth)o.push('melebar');return o.join(', ')||'bisa'`);
+  }]),
+  ['Tema: dari video sendiri: berputar tanpa suara di latar, dan cuplikan lagu mengalah padanya', 'video bisu jalan | berhenti pemutar tanpa klip | klip', async () => {
+    const p = await open('/tema/buat?momen', QUEUE, [390, 844]);
+    const out = [await p.ev(`${MAKE}await kirim(new File([await (await fetch('/api/video/x?momen')).blob()],'a.webm',{type:'video/webm'}));if(!await T.until(()=>document.querySelector('.mk-phone video')))return 'tidak diterima '+T.toast();
+      document.querySelector('.mk-end .primary').click();await T.until(()=>location.pathname==='/tema');const v=()=>document.querySelector('body #root > .scene video');await T.until(()=>v()&&!v().paused&&v().currentTime>.1);return [v()?'video':'tanpa video',v()?.muted?'bisu':'bersuara',v()&&!v().paused?'jalan':'diam'].join(' ')`)];
+    await goto(p, '/music?momen', '', '.page');
+    const lihat = `${OPEN_NP}document.querySelector('.np-controls .play-btn').click();for(let i=0;i<40&&!document.querySelector('.np.moment');i++)await T.z(100);`;
+    out.push(await p.ev(`${lihat}await T.until(()=>document.querySelector('.np .sc-own video')?.currentTime>.1);return [document.querySelector('#root > .scene video')?.paused?'berhenti':'jalan dua',document.querySelector('.np .sc-own video')?'pemutar':'tanpa latar',document.querySelector('.np.moment')?'tertimpa klip':'tanpa klip'].join(' ')`));
+    await goto(p, '/music?momen', `const s=JSON.parse(localStorage['freease-settings']);s.state.themeFirst=false;localStorage['freease-settings']=JSON.stringify(s);`, '.page');
+    out.push(await p.ev(`${lihat}return document.querySelector('.np.moment')?'klip':'tanpa klip'`));
+    return out.join(' | ');
+  }],
+  ['Tema: cuplikan video dimatikan dari layar pemutar: temanya terlihat lagi', 'klip mati tema', async () => {
+    const p = await open('/music?momen', QUEUE + prefs({ theme: 'samudra' }), [390, 844]);
+    return p.ev(`${OPEN_NP}for(let i=0;i<120&&!document.querySelector('.np.moment');i++)await T.z(100);const o=[document.querySelector('.np.moment')?'klip':'tanpa klip'];document.querySelector('.np [aria-label="Kecepatan & timer"]').click();await T.until(()=>document.querySelector('.sheet .chip'));
+      [...document.querySelectorAll('.sheet .chip')].find(e=>/^Cuplikan video/.test(e.textContent)).click();await T.until(()=>!document.querySelector('.np.moment'));o.push(JSON.parse(localStorage['freease-settings']).state.momentBg?'nyala':'mati',document.querySelector('.np.moment')?'masih klip':document.querySelector('.np .sc-sea')?'tema':'kosong');return o.join(' ')`);
+  }],
   ['Tampilan: lirik melayang digeser, letaknya diingat, diketuk membuka pemutar', 'pindah tetap pemutar tutup', async () => {
     const p = await open('/music?momen', QUEUE + prefs({ bubble: true }), [390, 844]);
     const at = () => p.ev(`await T.until(()=>document.querySelector('.bubble')?.style.left);const r=document.querySelector('.bubble').getBoundingClientRect();return [r.left,r.top,r.width]`);
@@ -445,18 +532,44 @@ const tests = [
     return p.ev(`await T.z(900);const r=document.querySelector('.bubble').getBoundingClientRect();return (document.documentElement.currentCSSZoom>1?'diperbesar ':'biasa ')+(r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight?'terlihat':'di luar layar '+[r.left,r.top].map(Math.round))`);
   }],
   ['Tampilan: lagu yang durasinya belum diketahui: bilah posisi kosong, bukan penuh', '0:40 0:00 0%', run('/music', `await T.until(()=>document.querySelector('.player-bar .seek'));const s=document.querySelector('.player-bar .seek');return s.innerText.trim().split(/\\s+/).join(' ')+' '+(s.querySelector('.knob').style.left||'0%')`, `localStorage['freease-pos']=JSON.stringify({id:'${id(3)}',t:40});localStorage['freease-queue']=JSON.stringify({queue:[${JSON.stringify({ ...song(3), duration: 0 })}],index:0,from:''});`)],
-  ['Tampilan: jendela mini dibuka saat Freease ditinggal, sekali, dan hanya selagi lagu jalan', '0 1 1', async () => {
-    const p = await open('/music', `${QUEUE}Object.defineProperty(Document.prototype,'pictureInPictureEnabled',{get:()=>true});window.P=0;
-      HTMLVideoElement.prototype.requestPictureInPicture=async function(){P++;Object.defineProperty(document,'pictureInPictureElement',{value:this,configurable:true})};
-      window.H=v=>{Object.defineProperty(document,'hidden',{value:v,configurable:true});document.dispatchEvent(new Event('visibilitychange'))};`);
-    const leave = async () => { await p.cmd('Runtime.evaluate', { expression: 'H(true)', userGesture: true }); await sleep(400); const n = await p.ev('return P'); await p.ev('H(false)'); return n; };
+  ['Tampilan: jendela mini di laptop: terbuka saat Freease ditinggal selagi lagu jalan, tertutup saat kembali', '0:0 1:1 2:2 lambat 3:3', async () => {
+    const p = await open('/music', QUEUE + PIP);
+    const leave = async (ms = 400) => { await p.cmd('Runtime.evaluate', { expression: 'H(true)', userGesture: true }); await sleep(ms); return p.ev(`H(false);await T.z(${1000 - ms});return P+':'+X`); };
     const out = [await leave()];
     await p.ev(`T.pp().click();await T.until(()=>T.on()&&T.m().currentTime>0)`);
     out.push(await leave(), await leave());
+    await p.ev('window.LAMBAT=300'); // jendelanya baru muncul sesudah pengguna kembali
+    out.push('lambat', await leave(100));
     return out.join(' ');
   }],
-  ['Tampilan: lembar Tambahkan ke antrean muat di HP terkecil, semua tema dan layar tonton', 'muat', addFits(320, 568, [['kaca', true]])],
-  ['Tampilan: lembar Tambahkan ke antrean di HP 360, semua tema, pilihannya sebaris', 'muat', addFits(360, 640)],
+  ['Tampilan: jendela mini di Android: tidak diminta sesudah ditinggal, yang dibuka sendiri tetap terbuka', '0 buka 1:0 1:0 tutup', async () => {
+    const p = await open('/music', QUEUE + PIP + ANDROID);
+    const tap = (expression) => p.cmd('Runtime.evaluate', { expression, userGesture: true });
+    const leave = async () => { await tap('H(true)'); await sleep(300); return p.ev(`H(false);await T.z(300);return P+':'+X`); };
+    await p.ev(`T.pp().click();await T.until(()=>T.on()&&T.m().currentTime>0)`);
+    const out = [(await leave()).split(':')[0]];
+    await tap(`T.btn('Jendela mini').click()`);
+    out.push(await p.ev(`return await T.until(()=>P===1)?'buka':'tidak terbuka'`), await leave(), await leave());
+    await tap(`T.btn('Jendela mini').click()`);
+    out.push(await p.ev(`return await T.until(()=>X===1)?'tutup':'masih terbuka'`));
+    return out.join(' ');
+  }],
+  ['Tampilan: jendela mini di Android bisa ikut terbuka saat lagu diputar, kalau dipilih', '0 1', async () => {
+    const out = [];
+    for (const miniOnPlay of [false, true]) {
+      const p = await open('/music', QUEUE + PIP + ANDROID + prefs({ miniOnPlay }));
+      await p.cmd('Runtime.evaluate', { expression: 'T.pp().click()', userGesture: true });
+      out.push(await p.ev(`await T.until(()=>T.on()&&T.m().currentTime>0);await T.z(300);return P`));
+    }
+    return out.join(' ');
+  }],
+  ...[320, 360, 430].map((w) => [`Tampilan: equalizer di HP ${w}: sepuluh penggesernya utuh di dalam kotaknya`, 'muat', async () => (await open('/settings', prefs({ eqEnabled: true }), [w, 740])).ev(`const m=document.querySelector('.main'),k=document.querySelector('.eq').closest('.card-box'),K=k.getBoundingClientRect(),x=[],b=[...k.querySelectorAll('.band')].map(e=>e.getBoundingClientRect()),g=[...k.querySelectorAll('.band input')].map(e=>e.getBoundingClientRect());
+    if(m.scrollWidth>m.clientWidth)x.push('halaman melebar '+m.scrollWidth);if(b.length!==10)x.push('penggeser '+b.length);if([...b,...g].some(r=>r.left<K.left+8||r.right>K.right-8))x.push('keluar kotak '+Math.round(Math.max(...b.map(r=>r.right))-K.right));
+    if(g.some((r,i)=>i&&r.left<g[i-1].right-.5))x.push('penggeser bertumpuk');if(g.some(r=>r.height<110))x.push('penggeser pendek');if(getComputedStyle(k.lastElementChild).borderBottomWidth!=='0px')x.push('garis sisa di bawah');return x.join(', ')||'muat'`)]),
+  ...HALVES.flatMap((themes, i) => [
+    [`Tampilan: lembar Tambahkan ke antrean muat di HP terkecil, ${i ? 'tema baru' : 'tema awal dan layar tonton'}`, 'muat', addFits(320, 568, themes, i ? [] : [['kaca', true]])],
+    [`Tampilan: lembar Tambahkan ke antrean di HP 360, pilihannya sebaris, ${i ? 'tema baru' : 'tema awal'}`, 'muat', addFits(360, 640, themes)],
+  ]),
   ['tambah ke antrean: berurutan sesudah yang diputar, dipindah bukan digandakan, bisa dibatalkan', '0,4,2,1,3,5,6,7,8 / 0,2,1,3,5,6,7,8 / 0,2,1,5,6,7,8,3 tutup', async () => {
     const p = await open('/music', QUEUE);
     return p.ev(`${ADD}await T.until(()=>T.btn('Antrean'));T.btn('Antrean').click();await tambah();await cari('uji');await T.until(()=>baris('Lagu 4'));baris('Lagu 4').click();baris('Lagu 2').click();await T.z(500);const o=[urut()+(document.querySelectorAll('.qa-row.in').length===2?'':' tandanya kurang')];await ketuk('Lagu 4');o.push(urut());

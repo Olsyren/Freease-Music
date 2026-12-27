@@ -1,6 +1,7 @@
 Huruf di folder ini adalah potongan tetap (instance) dari huruf berlisensi SIL Open Font License 1.1, dinamai ulang
 "Kartu ..." : Mona Sans (Kaca, Hening), Red Hat Display (Langit), Unbounded (Galaksi), Marcellus (Nusantara),
-Caprasimo (Piringan), Plus Jakarta Sans (Teks).
+Caprasimo (Piringan), Josefin Sans (Samudra), Tilt Neon (Kota), Kiwi Maru (Sakura), Young Serif (Rimba),
+Pixelify Sans (Piksel), Shantell Sans (Komik), Plus Jakarta Sans (Teks).
 
 Copyright 2022 The Mona Sans Project Authors (https://github.com/github/mona-sans), with Reserved Font Name "Mona"
 Copyright 2024 The Red Hat Project Authors (https://github.com/RedHatOfficial/RedHatFont)
@@ -8,6 +9,12 @@ Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unb
 Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans)
 Copyright (c) 2012, Brian J. Bonislawsky DBA Astigmatic (AOETI) (astigma@astigmatic.com), with Reserved Font Names "Marcellus"
 Copyright 2023 The Caprasimo Project Authors (https://github.com/docrepair-fonts/caprasimo-fonts)
+Copyright 2010 The Josefin Sans Project Authors (https://github.com/ThomasJockin/JosefinSansFont-master), with Reserved Font Name "Josefin Sans"
+Copyright 2019 The Tilt Project Authors (https://github.com/googlefonts/Tilt-Fonts)
+Copyright 2020 The Kiwi Maru Project Authors (https://github.com/Kiwi-KawagotoKajiru/Kiwi-Maru)
+Copyright 2023 The Young Serif Project Authors (https://github.com/noirblancrouge/YoungSerif)
+Copyright 2021 The Pixelify Sans Project Authors (https://github.com/eifetx/Pixelify-Sans)
+Copyright 2022 The Shantell Sans Project Authors (https://github.com/arrowtype/shantell-sans)
 
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
 -----------------------------------------------------------

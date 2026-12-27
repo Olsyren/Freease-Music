@@ -2,8 +2,12 @@
 // layar pemutar menutupinya, atau efek ringan dipilih.
 import { useEffect, useRef, useState } from 'react';
 import { art } from '../lib/api';
-import { useSettings, type ThemeId } from '../lib/settings';
+import { useOwnMedia } from '../lib/ownMedia';
+import { useSettings, type OwnTheme } from '../lib/settings';
 import { usePlayer } from '../player/player';
+import { useUi } from '../components/uiState';
+import { Komik, Kota, Piksel, Rimba, Sakura, Samudra } from './scenes';
+import { liteOn, useLook, type Look } from './themes';
 import { windPaths } from './wind';
 
 const WIND = windPaths({ lines: 13, amp: 74, waves: 0.8, w: 1600, h: 900, seed: 0.37, spread: 0.5 });
@@ -67,7 +71,32 @@ function CoverLight() {
   return <>{[0, 1].map((i) => <div key={i} className={`sc-cover ${layers[i] && top === i && src ? 'show' : ''}`} style={{ backgroundImage: layers[i] ? `url("${layers[i]}")` : undefined }} />)}</>;
 }
 
-export function SceneArt({ theme, live = true }: { theme: ThemeId; live?: boolean }) {
+/** Foto atau video pengguna, lalu kerudung warnanya. `live` = videonya diputar; selain itu gambar diamnya. `held` = dijeda dulu. */
+function OwnScene({ own, live, held }: { own: OwnTheme; live: boolean; held?: boolean }) {
+  const media = useOwnMedia(own.id);
+  const lite = useSettings(liteOn);
+  const ref = useRef<HTMLVideoElement>(null);
+  const moving = own.kind === 'video' && live && !lite && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  useEffect(() => {
+    if (!moving || !media) return;
+    const f = () => { const el = ref.current; if (el) document.hidden || held ? el.pause() : void el.play().catch(() => {}); };
+    f();
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, [moving, media, held]);
+  return (
+    <>
+      <div className={`sc-own ${own.blur ? 'soft' : ''}`}>
+        {media && (moving ? <video ref={ref} src={media.url} poster={media.poster} muted loop playsInline autoPlay disablePictureInPicture tabIndex={-1} /> : <img src={own.kind === 'video' ? media.poster : media.url} alt="" />)}
+      </div>
+      <div className="sc-veil" />
+    </>
+  );
+}
+
+export function SceneArt({ look, live = true, held }: { look: Look; live?: boolean; held?: boolean }) {
+  const theme = look.id;
+  if (look.own) return <OwnScene own={look.own} live={live} held={held} />;
   if (theme === 'kaca') {
     return (
       <>
@@ -94,15 +123,22 @@ export function SceneArt({ theme, live = true }: { theme: ThemeId; live?: boolea
   if (theme === 'galaksi') return <><div className="sc-nebula n1" /><div className="sc-nebula n2" /><Stars count={900} /></>;
   if (theme === 'nusantara') return <><div className="sc-soga" /><div className="sc-batik" /></>;
   if (theme === 'piringan') return <><div className="sc-stripes" /><div className="sc-paper" /></>;
+  if (theme === 'samudra') return <Samudra />;
+  if (theme === 'kota') return <Kota />;
+  if (theme === 'sakura') return <Sakura />;
+  if (theme === 'rimba') return <Rimba />;
+  if (theme === 'piksel') return <Piksel />;
+  if (theme === 'komik') return <Komik />;
   return null;
 }
 
 export function Scene() {
-  const theme = useSettings((s) => s.theme);
+  const look = useLook();
+  const covered = useUi((s) => s.nowPlaying); // layar pemutar punya latarnya sendiri
   useEffect(() => {
     const f = () => document.documentElement.classList.toggle('still', document.hidden);
     document.addEventListener('visibilitychange', f);
     return () => document.removeEventListener('visibilitychange', f);
   }, []);
-  return <div className="scene" aria-hidden="true"><SceneArt theme={theme} /></div>;
+  return <div className="scene" key={look.own?.id ?? look.id} aria-hidden="true"><SceneArt look={look} held={covered} /></div>;
 }

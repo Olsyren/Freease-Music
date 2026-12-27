@@ -211,6 +211,7 @@ export function MoreSheet({ onClose }: { onClose: () => void }) {
   const sleepEnd = usePlayer((s) => s.sleepEndOfSong);
   const song = usePlayer((s) => s.queue[s.index]);
   const openMenu = useUi((s) => s.openMenu);
+  const clips = useSettings((s) => s.momentBg), setPref = useSettings((s) => s.set);
   return (
     <Sheet onClose={onClose}>
       <div className="dialog">
@@ -224,6 +225,11 @@ export function MoreSheet({ onClose }: { onClose: () => void }) {
           {[15, 30, 45, 60, 90].map((m) => <button key={m} className="chip" onClick={() => { setSleep(m); toast(`Musik berhenti dalam ${m} menit`); onClose(); }}>{m} menit</button>)}
           <button className="chip" onClick={() => { setSleep('end'); toast('Berhenti di akhir lagu ini'); onClose(); }}>Akhir lagu</button>
           {(sleepAt || sleepEnd) && <button className="chip on" onClick={() => { setSleep(null); toast('Timer tidur dibatalkan'); }}>Batalkan</button>}
+        </div>
+        <h3 style={{ marginTop: 22 }}>Tampilan</h3>
+        <div className="chips" style={{ flexWrap: 'wrap' }}>
+          <button className={`chip ${clips ? 'on' : ''}`} aria-pressed={clips} onClick={() => { setPref({ momentBg: !clips }); toast(clips ? 'Cuplikan video dimatikan, temanya terlihat penuh' : 'Cuplikan video dinyalakan'); }}>Cuplikan video: {clips ? 'nyala' : 'mati'}</button>
+          {song && <button className="chip" onClick={() => { onClose(); useUi.getState().set({ themeFor: song }); }}>Tema lagu ini</button>}
         </div>
         <QualityPicker />
         {song && <div className="row"><button className="btn" onClick={() => { onClose(); openMenu(song); }}><MoreHorizontal size={18} /> Menu lagu</button></div>}

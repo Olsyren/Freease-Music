@@ -27,6 +27,12 @@ jobs:
         env: { CHROMIUM: google-chrome }
         run: |
           jalan() { timeout 110 node e2e/foto.mjs ../foto "$@" || echo "terpotong: $*"; }
+          case "$GITHUB_REF_NAME" in foto/tema*)
+            jalan inti samudra hp390,laptop & jalan inti kota hp390,laptop & jalan inti sakura hp390,laptop & wait
+            jalan inti rimba hp390,laptop & jalan inti piksel hp390,laptop & jalan inti komik hp390,laptop & wait
+            jalan tema langit hp390,laptop & jalan tema sakura hp360 & wait
+            ls ../foto | wc -l; exit 0;;
+          esac
           jalan musik kaca hp390,laptop & jalan stream piringan hp390,laptop & wait
           jalan musik langit hp360,tab & jalan stream galaksi hp360,tv & jalan lain nusantara hp390,laptop & wait
           jalan musik piringan miring,hp320 & jalan musik galaksi hp390,tv & jalan lain hening hp390,tab & wait

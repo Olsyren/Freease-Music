@@ -34,6 +34,15 @@ aplikasi.
   intro, kecepatan putar, Picture-in-Picture, ketuk dua kali buat maju/mundur 10 detik
 - Koleksi, riwayat, dan posisi nonton disimpan di browser, bisa dicadangkan ke berkas
 
+## Tema
+
+- Dua belas tema bawaan yang ngubah seluruh tampilan: Kaca, Langit (ikut jam), Samudra, Kota Malam, Galaksi, Rimba,
+  Sakura, Nusantara, Piringan, Komik, Piksel, dan Hening
+- Bikin tema sendiri dari foto atau video kamu. Transparansi, buram, warna, huruf, dan bentuk sudutnya bisa diatur
+- Pasangin tema ke lagu tertentu, jadi tampilannya ganti sendiri selama lagu itu diputar
+
+Tema cuma berlaku di perangkat kamu, dan foto atau videonya nggak dikirim ke server.
+
 ## Link lagu
 
 Lagu yang kamu bagikan muncul di WhatsApp, Telegram, dan sejenisnya sebagai kartu bergaya tema yang lagi kamu pakai:

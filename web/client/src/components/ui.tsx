@@ -1,3 +1,4 @@
+import { useBack } from '../lib/back';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ChevronDown, MoreVertical, Music2, Pause, Play, X } from 'lucide-react';
@@ -137,6 +138,16 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boo
   return <button className={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} />;
 }
 
+/** Baris pengaturan: judul, keterangan, dan tombolnya di kanan. */
+export function Row({ title, sub, children, onClick }: { title: string; sub?: string; children?: React.ReactNode; onClick?: () => void }) {
+  return (
+    <div className="set-row" onClick={onClick} style={{ cursor: onClick ? 'pointer' : undefined }}>
+      <div className="txt"><div className="title" style={{ fontWeight: 600 }}>{title}</div>{sub && <div className="sub">{sub}</div>}</div>
+      {children}
+    </div>
+  );
+}
+
 export function Empty({ icon, title, sub, action }: { icon: ReactNode; title: string; sub?: string; action?: ReactNode }) {
   return (
     <div className="empty">
@@ -150,6 +161,7 @@ export function Empty({ icon, title, sub, action }: { icon: ReactNode; title: st
 
 export function Sheet({ onClose, children, wide }: { onClose: () => void; children: ReactNode; wide?: boolean }) {
   const scrim = useRef<HTMLDivElement>(null);
+  useBack(true, onClose);
   useEffect(() => {
     // Hanya lembar teratas yang menutup; preventDefault menahan layar pemutar di bawahnya ikut tertutup.
     const h = (e: KeyboardEvent) => {

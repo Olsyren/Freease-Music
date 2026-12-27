@@ -1,6 +1,7 @@
 // Tampilan pemutar Freease Stream di atas engine.ts: kontrol, menu kualitas/server, subtitle, daftar episode di dalam
 // pemutar, pintasan papan ketik, gestur HP, dan remote TV. Elemen <video>-nya bertahan saat pindah episode, jadi layar
 // penuh tidak keluar.
+import { leave, useBack } from '../lib/back';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -179,7 +180,8 @@ export function Player({ ep, pending, episodes, seen, theater, setTheater }: {
   const say = (t: string, side: 'l' | 'r' | 'c' = 'c') => setFlash({ t, side, k: Date.now() });
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(null), 700); return () => clearTimeout(t); }, [flash]);
 
-  const go = (id: string) => { setCountdown(null); setPanel(null); if (id !== ep.id) nav(routes.watch(id), { replace: true }); };
+  const go = (id: string) => { setCountdown(null); setPanel(null); if (id !== ep.id) leave(() => nav(routes.watch(id), { replace: true })); };
+  useBack(!!panel, () => setPanel(null));
   const toggle = () => { if (!v) return; if (v.paused) void v.play().catch(() => {}); else v.pause(); };
   const seekTo = (t: number) => { if (v?.duration) v.currentTime = Math.max(0, Math.min(v.duration - 0.5, t)); };
   // Ketukan beruntun dijumlahkan: +10, +20, +30.

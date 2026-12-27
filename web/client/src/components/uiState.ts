@@ -10,8 +10,8 @@ interface UiState {
   addTo: Song[] | null;
   /** Lembar "Tambahkan ke antrean". */
   queueAdd: boolean;
-  /** Lembar pemilih tema. */
-  themes: boolean;
+  /** Lagu yang sedang dipilihkan temanya. */
+  themeFor: Song | null;
   assistant: boolean;
   assistantWake: boolean;
   /** Perintah yang langsung dijalankan saat asisten dibuka ("oke freease, putar Tulus"). */
@@ -27,7 +27,7 @@ export const useUi = create<UiState>((set) => ({
   menu: null,
   addTo: null,
   queueAdd: false,
-  themes: false,
+  themeFor: null,
   assistant: false,
   assistantWake: false,
   assistantInitial: '',

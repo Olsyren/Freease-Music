@@ -65,8 +65,9 @@ export function typeset(more = []) {
   };
 }
 
-/** Huruf yang tidak ada di berkas tema. */
-export const missing = (text) => [...new Set(text)].filter((ch) => ch.trim() && !/[\p{Extended_Pictographic}\ufe0f\u200d]/u.test(ch) && ![...fonts.values()].some((f) => f.map.has(ch.codePointAt(0)))).sort().join('');
+const shelf = (family) => [...new Set([family, `${family} Ext`, 'Kartu Teks', 'Kartu Teks Ext'])].map((n) => fonts.get(n)).filter(Boolean);
+/** Huruf yang tidak ada di huruf isi, jadi harus dipinjam. Huruf judul tema lain tidak dihitung: kartunya tidak memakainya. */
+export const missing = (text) => [...new Set(text)].filter((ch) => ch.trim() && !/[\p{Extended_Pictographic}\ufe0f\u200d]/u.test(ch) && !shelf().some((f) => f.map.has(ch.codePointAt(0)))).sort().join('');
 
 const SCRIPTS = [
   ['Noto Sans Arabic', /\p{Script=Arabic}/u], ['Noto Sans Hebrew', /\p{Script=Hebrew}/u], ['Noto Sans Thai', /\p{Script=Thai}/u],
@@ -109,7 +110,7 @@ export async function borrow(text, dir) {
   return got.filter((g) => g.status === 'fulfilled').map((g) => g.value);
 }
 /** Teks tanpa karakter yang tidak punya huruf (daripada tampil sebagai kotak kosong). */
-export const drawable = (text, more = []) => [...String(text || '')].filter((ch) => { const c = ch.codePointAt(0); return !ch.trim() || [...fonts.values(), ...more].some((f) => f.map.has(c)); }).join('');
+export const drawable = (text, more = [], family) => { const has = [...shelf(family), ...more]; return [...String(text || '')].filter((ch) => !ch.trim() || has.some((f) => f.map.has(ch.codePointAt(0)))).join(''); };
 
 /** Menyisakan `max` berkas terbaru di sebuah folder. */
 export function prune(dir, max) {
