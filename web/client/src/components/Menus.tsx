@@ -9,6 +9,7 @@ import { isLocalFile, type Song } from '../lib/types';
 import { addToQueue, dislike, download, play, playNext, setKaraoke } from '../player/player';
 import { Artwork, Sheet } from './ui';
 import { useUi } from './uiState';
+import { lookCode } from '../theme/themes';
 
 export async function startRadio(s: Song) {
   toast('Menyiapkan radio…');
@@ -21,7 +22,9 @@ export async function startRadio(s: Song) {
 }
 
 export function share(s: Song) {
-  const url = `${location.origin}/song/${s.id}`;
+  const look = lookCode(), url = `${location.origin}/song/${s.id}?t=${look}`;
+  // Kartu pratinjaunya digambar sekarang, supaya sudah siap saat WhatsApp mengambilnya.
+  void fetch(`/kartu/${s.id}/${look}.jpg?d=${Math.round(s.duration || 0)}`).catch(() => {});
   const text = `${s.title} — ${s.artist}`;
   if (navigator.share) navigator.share({ title: text, text, url }).catch(() => {});
   else navigator.clipboard.writeText(`${text}\n${url}`).then(() => toast('Link disalin'));

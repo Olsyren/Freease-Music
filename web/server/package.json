@@ -14,7 +14,9 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "express": "^4.22.3",
+    "jpeg-js": "^0.4.4",
     "youtubei.js": "^18.3.0"
   }
 }

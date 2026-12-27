@@ -24,6 +24,13 @@ export function moodAt(hour: number): Mood {
 export const moodOf = (s: Pick<Settings, 'skyMood'>): Mood => (s.skyMood === 'auto' ? moodAt(new Date().getHours()) : s.skyMood);
 export const isLight = (theme: ThemeId, mood: Mood) => theme === 'piringan' || (theme === 'langit' && (mood === 'pagi' || mood === 'siang'));
 
+/** Tampilan yang sedang dipakai sebagai kode pendek untuk link berbagi: tema[-suasana][-aksen], mis. "langit-siang". */
+export function lookCode(el: HTMLElement = document.documentElement): string {
+  const theme = el.getAttribute('data-theme') ?? 'kaca', mood = theme === 'langit' ? el.getAttribute('data-mood') : null;
+  const accent = el.style.getPropertyValue('--ca').trim().match(/^#([0-9a-f]{6})$/i)?.[1].toLowerCase();
+  return [theme, mood, accent].filter(Boolean).join('-');
+}
+
 /** Tanpa kaca buram & animasi latar: TV dan HP bermemori kecil tersendat olehnya. */
 export function liteOn(s: Pick<Settings, 'effects' | 'navMode'>): boolean {
   if (s.effects !== 'auto') return s.effects === 'lite';

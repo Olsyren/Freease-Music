@@ -34,6 +34,12 @@ aplikasi.
   intro, kecepatan putar, Picture-in-Picture, ketuk dua kali buat maju/mundur 10 detik
 - Koleksi, riwayat, dan posisi nonton disimpan di browser, bisa dicadangkan ke berkas
 
+## Link lagu
+
+Lagu yang kamu bagikan muncul di WhatsApp, Telegram, dan sejenisnya sebagai kartu bergaya tema yang lagi kamu pakai:
+ada sampul, judul, sama tombol pemutarnya. Kartunya digambar di server. Buat judul berhuruf Jepang, Korea, Arab, dan
+sejenisnya, hurufnya diambil server dari Google Fonts, jadi browser kamu nggak ikut menghubungi Google.
+
 ## Soal iklan
 
 Lagu dan video diambil sebagai berkas mentah lewat server, jadi iklan yang biasanya disisipkan player YouTube nggak

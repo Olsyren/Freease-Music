@@ -13,6 +13,7 @@ import { captions } from './captions.js';
 import { translateLines } from './translate.js';
 import { limiter, rateLimit, securityHeaders } from './guard.js';
 import { mountStream } from './fuwa/routes.js';
+import { mountCards } from './kartu/kartu.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const VERSION = JSON.parse(readFileSync(path.join(here, '../package.json'), 'utf8')).version;
@@ -246,6 +247,7 @@ if (existsSync(CLIENT_DIR)) {
     maxAge: '1y',
     setHeaders: (res, p) => { if (p.endsWith('index.html') || p.endsWith('sw.js') || p.endsWith('.webmanifest')) res.setHeader('cache-control', 'no-cache'); },
   }));
+  mountCards(app, { index: path.join(CLIENT_DIR, 'index.html'), may: authed, quota });
   // Berkas yang tidak ada = 404, bukan index.html (dulu tab lama menerima HTML sebagai JavaScript).
   app.get(/^\/assets\/|\.(js|css|map|png|webp|svg|ico|json|txt|xml|webmanifest)$/i, (req, res) => res.status(404).type('txt').send('Tidak ada'));
   app.get('*', (req, res) => res.sendFile(path.join(CLIENT_DIR, 'index.html'), { headers: { 'cache-control': 'no-cache' } }));

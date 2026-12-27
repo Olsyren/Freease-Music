@@ -4,7 +4,7 @@ import { heatPath } from '../components/Moment';
 import { tidyDescription } from '../components/About';
 import { upgradeSettings, ACCENTS } from '../lib/settings';
 import { contrast, fitAccent, hexRgb, vividOf, type Rgb } from './color';
-import { THEMES, isLight, moodAt } from './themes';
+import { THEMES, isLight, lookCode, moodAt } from './themes';
 import { seedOf, windPaths } from './wind';
 
 // Yang diuji di sini hitungannya saja; pemutar, menu, dan komponen dasar membuat elemen halaman saat dimuat.
@@ -87,4 +87,12 @@ it('garis angin: benih yang sama selalu menghasilkan gambar yang sama', () => {
   expect(w(seedOf('Santai'))).toEqual(w(seedOf('Santai')));
   expect(w(seedOf('Santai'))).not.toEqual(w(seedOf('Semangat')));
   expect(w(0.4).join('')).not.toMatch(/NaN/);
+});
+
+it('kode tampilan untuk link berbagi: tema, suasana, dan aksen pilihan', () => {
+  const el = (a: Record<string, string>, ca = '') => ({ getAttribute: (k: string) => a[k] ?? null, style: { getPropertyValue: () => ca } }) as unknown as HTMLElement;
+  expect(lookCode(el({ 'data-theme': 'langit', 'data-mood': 'siang' }))).toBe('langit-siang');
+  expect(lookCode(el({ 'data-theme': 'galaksi' }))).toBe('galaksi');
+  expect(lookCode(el({ 'data-theme': 'kaca', 'data-mood': 'siang' }, ' #F2B93B '))).toBe('kaca-f2b93b');
+  expect(lookCode(el({}))).toBe('kaca');
 });

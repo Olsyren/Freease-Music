@@ -264,6 +264,8 @@ const tests = [
       const r=kotak(host()),v=kotak(document.querySelector('.np-video')||document.body);if(Math.abs(r.top-v.top)>2||r.width<200)o.push('layar pemutar: videonya tidak di tempatnya '+Math.round(r.width));for(const q of ['.np-title','.np-seek','.np-controls','.np-top'])if(timpa(q))o.push('menimpa '+q);o.push(cek(['judul','bilah','tombol','ekstra','sampul']));
       document.querySelector('.np-extra [aria-label="Lirik"]').click();await T.z(900);if(!utuh())o.push('tab lirik: tidak utuh');for(const q of ['.np-title','.np-seek','.np-controls','.np-top'])if(timpa(q))o.push('tab lirik: menimpa '+q);return o.filter(Boolean).join(' | ')||'rapi'`);
   }]),
+  ['Bagikan: linknya membawa tema yang sedang dipakai, kartunya disiapkan', `/song/${id(2)}?t=langit-siang /kartu/${id(2)}/langit-siang.jpg?d=60`, run('/search?q=a', `let u='';Object.defineProperty(navigator,'share',{value:async(d)=>{u=d.url}});T.row(2).dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));const b=()=>[...document.querySelectorAll('button')].find(x=>x.textContent==='Bagikan');
+    await T.until(b);b().click();const k=()=>performance.getEntriesByType('resource').find(r=>r.name.includes('/kartu/'));await T.until(k);return u.replace(location.origin,'')+' '+k().name.replace(location.origin,'')`, prefs({ theme: 'langit', skyMood: 'siang' }))],
   ['keterangan lagu ikut dikirim untuk mencari versi di sumber lain', 'Lagu 0|Artis|60', run('/search?q=a', `${PLAY}return (await fetch('/api/uji/keterangan?id=${id(0)}')).json()`)],
   ['sumber Audius: daftar ramai, diputar, tanpa pilihan Video', 'Terbuka 70 audius-uji70 tanpa saklar', async () => {
     const p = await open('/search?t=audius', prefs({ searchSource: 'audius' }));

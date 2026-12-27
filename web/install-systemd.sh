@@ -20,6 +20,9 @@ rm -rf "$ROOT/app.new" && mkdir -p "$ROOT/app.new/server" "$ROOT/app.new/client"
 cp -r server/package.json server/package-lock.json server/src "$ROOT/app.new/server/"
 cp -r client/dist "$ROOT/app.new/client/"
 (cd "$ROOT/app.new/server" && npm ci --omit=dev --no-audit --no-fund --silent)
+# npm melewatkan paket opsional yang gagal diunduh tanpa pesan; penggambar kartu link termasuk di situ.
+(cd "$ROOT/app.new/server" && node -e "require('@resvg/resvg-js')") 2>/dev/null || (cd "$ROOT/app.new/server" && npm ci --omit=dev --no-audit --no-fund --silent && node -e "require('@resvg/resvg-js')") \
+  || echo "PERINGATAN: penggambar kartu tidak terpasang, pratinjau link memakai sampul polos"
 rm -rf "$ROOT/app.old"; if [ -d "$ROOT/app" ]; then mv "$ROOT/app" "$ROOT/app.old"; fi; mv "$ROOT/app.new" "$ROOT/app"
 
 say "yt-dlp + plugin PO Token"

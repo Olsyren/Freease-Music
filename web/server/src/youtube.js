@@ -348,7 +348,15 @@ export async function song(id) {
   const y = await yt();
   const info = await y.getBasicInfo(id);
   const b = info.basic_info;
-  return { id, title: b.title || '', artist: b.author || '', artistId: b.channel_id || null, album: null, duration: b.duration || 0, thumbnail: thumbOf({ thumbnails: b.thumbnail }) };
+  return orPlain(id, { id, title: b.title || '', artist: b.author || '', artistId: b.channel_id || null, album: null, duration: b.duration || 0, thumbnail: thumbOf({ thumbnails: b.thumbnail }) });
+}
+/** Saat YouTube menolak server, info lagunya kosong: judul dan artisnya diambil dari oEmbed (tanpa durasi). */
+export async function orPlain(id, info = null) {
+  if (info?.title) return info;
+  const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, { signal: AbortSignal.timeout(3000) });
+  if (!r.ok) throw Object.assign(new Error('Lagu tidak ditemukan'), { status: 404 });
+  const o = await r.json();
+  return { id, title: o.title || '', artist: String(o.author_name || '').replace(/\s*-\s*Topic$/, ''), artistId: null, album: null, duration: 0, thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` };
 }
 
 /** Halaman artis: lagu populer + daftar rilis. [id] = channel id. */

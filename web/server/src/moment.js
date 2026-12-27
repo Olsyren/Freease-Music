@@ -67,6 +67,9 @@ function save() {
   saving.unref();
 }
 
+/** Kurva panas lagu yang sudah pernah dicari (tanpa bertanya ke YouTube). */
+export const heatOf = (id) => memo.get(id)?.value?.heat || [];
+
 async function find(song) {
   const own = await resolve(song.id);
   const heat = own.meta?.heat || [];
