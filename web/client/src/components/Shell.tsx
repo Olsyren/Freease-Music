@@ -1,93 +1,69 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
-  ChevronDown, ChevronUp, Clapperboard, Heart, Home, Library, ListMusic, Maximize, Maximize2, Mic, Music2, PictureInPicture2, ScrollText, MicVocal, MoreHorizontal, Repeat, Repeat1, Search, Shuffle,
+  ArrowDownToLine, ChevronUp, Heart, Home, Library, ListMusic, Maximize2, MessageSquareQuote, Mic, PictureInPicture2, ScrollText, MicVocal, MoreHorizontal, Repeat, Repeat1, Search, Shuffle,
   SkipBack, SkipForward, ThumbsDown, Timer, Volume1, Volume2, VolumeX, X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import { art } from '../lib/api';
 import * as db from '../lib/db';
 import { useLibrary, usePosition } from '../lib/hooks';
 import { toast } from '../lib/toast';
 import { isLocalFile } from '../lib/types';
 import {
-  cycleRepeat, next, prev, seek, setKaraoke, setSleep, setSpeed, setVolume, toggleShuffle, usePlayer, videoHost,
+  cycleRepeat, next, prev, seek, setKaraoke, setSleep, setSpeed, setVolume, toggleShuffle, usePlayer,
 } from '../player/player';
-import { toggleFloatingLyrics, useLiveLyrics } from '../player/liveLyrics';
-import { enterFullscreen, setVideoMode, targetHeight, useVideo } from '../player/video';
+import { toggleMiniWindow, useLiveLyrics } from '../player/liveLyrics';
+import { targetHeight, useVideo } from '../player/video';
 import { useSettings } from '../lib/settings';
-import { LyricsCard, LyricsView } from './Lyrics';
+import { Switcher } from '../stream/Switcher';
+import { SongAbout } from './About';
+import { Dock, RailItem, type NavEntry } from './Dock';
+import { LyricsView } from './Lyrics';
+import { markBored } from './Menus';
 import { QueueList } from './Queue';
 import { Artwork, PlayPause, Seekbar, Sheet, Slider } from './ui';
 import { useUi } from './uiState';
-import { VideoSlot } from './VideoSlot';
-import { WatchView } from './Watch';
-import { Switcher } from '../stream/Switcher';
-import { markBored } from './Menus';
-import '../stream/stream.css';
 
-const NAV = [
-  { to: '/music', label: 'Beranda', icon: Home, end: true },
-  { to: '/search', label: 'Cari', icon: Search },
-  { to: '/library', label: 'Koleksi', icon: Library },
-];
+const HOME: NavEntry = { to: '/music', label: 'Beranda', icon: Home, end: true };
+const FIND: NavEntry = { to: '/search', label: 'Cari', icon: Search };
+const SHELF: NavEntry = { to: '/library', label: 'Koleksi', icon: Library };
+const LIKED: NavEntry = { to: '/liked', label: 'Disukai', icon: Heart };
 
 export function Sidebar() {
   const lists = useLibrary(db.playlists, []);
   const set = useUi((s) => s.set);
+  const tile = ({ isActive }: { isActive: boolean }) => `side-pl ${isActive ? 'active' : ''}`;
   return (
     <aside className="sidebar">
-      <Link to="/" className="brand"><img src="/logo.svg" alt="" />Freease <span style={{ background: 'var(--accent-grad)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>Musik</span></Link>
+      <Link to="/" className="brand" title="Halaman depan Freease"><img src="/logo.svg" alt="Freease" /></Link>
       <Switcher active="music" />
-      {NAV.map((n) => (
-        <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-          <n.icon size={22} />{n.label}
-        </NavLink>
-      ))}
-      <button className="nav-item" onClick={() => set({ assistant: true, assistantWake: false })}><Mic size={22} />Freease Smart</button>
-      <div className="side-label">Koleksi kamu</div>
+      <RailItem n={FIND} go />
+      <RailItem n={HOME} />
+      <RailItem n={SHELF} />
+      <button className="nav-item" title="Freease Smart: asisten suara" onClick={() => set({ assistant: true, assistantWake: false })}><Mic size={22} />Smart</button>
+      <div className="rail-line" />
       <div className="side-list">
-        <NavLink to="/liked" className={({ isActive }) => `side-pl ${isActive ? 'active' : ''}`}>
-          <div className="thumb" style={{ background: 'linear-gradient(135deg,#4b2bd1,#a78bfa)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Heart size={16} fill="#fff" color="#fff" /></div>
-          Lagu yang Disukai
-        </NavLink>
-        <NavLink to="/downloads" className={({ isActive }) => `side-pl ${isActive ? 'active' : ''}`}>
-          <div className="thumb" style={{ background: 'linear-gradient(135deg,#0fb57d,#0d5e91)' }} />
-          Unduhan (offline)
-        </NavLink>
-        {lists.map((p) => (
-          <NavLink key={p.id} to={`/playlist/${p.id}`} className={({ isActive }) => `side-pl ${isActive ? 'active' : ''}`}>
-            <Artwork src={p.songs[0] ? art(p.songs[0]) : null} />
-            <span className="ellipsis">{p.name}</span>
-          </NavLink>
-        ))}
+        <NavLink to="/liked" className={tile} title="Lagu yang Disukai" aria-label="Lagu yang Disukai"><Heart size={19} fill="currentColor" /></NavLink>
+        <NavLink to="/downloads" className={tile} title="Unduhan" aria-label="Unduhan"><ArrowDownToLine size={19} /></NavLink>
+        {lists.map((p) => <NavLink key={p.id} to={`/playlist/${p.id}`} className={tile} title={p.name} aria-label={p.name}><Artwork src={p.songs[0] ? art(p.songs[0]) : null} /></NavLink>)}
       </div>
-      <Link to="/profile" className="side-author" title="Profil pembuat Freease">
-        <img src="/pp-96.webp" alt="" width={38} height={38} />
-        <div style={{ minWidth: 0 }}><b>Olsyren</b><span>Pembuat Freease</span></div>
-      </Link>
+      <Link to="/profile" className="side-author" title="Olsyren, pembuat Freease"><img src="/pp-96.webp" alt="Olsyren" width={40} height={40} /></Link>
     </aside>
   );
 }
 
 export function BottomNav() {
+  return <Dock left={[HOME, SHELF]} right={[LIKED]} search="/search" extra={<SmartItem />} />;
+}
+function SmartItem() {
   const set = useUi((s) => s.set);
-  return (
-    <nav className="bottom-nav">
-      {NAV.map((n) => (
-        <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive ? 'active' : '')}>
-          <n.icon size={24} />{n.label}
-        </NavLink>
-      ))}
-      <button onClick={() => set({ assistant: true, assistantWake: false })}><Mic size={24} />Smart</button>
-    </nav>
-  );
+  return <button className="dock-item" onClick={() => set({ assistant: true, assistantWake: false })}><Mic size={22} />Smart</button>;
 }
 
 export function useLiked(id?: string) {
   return useLibrary(() => (id ? db.isLiked(id) : Promise.resolve(false)), false, [id]);
 }
 
-function LikeButton({ size = 20 }: { size?: number }) {
+export function LikeButton({ size = 20 }: { size?: number }) {
   const song = usePlayer((s) => s.queue[s.index]);
   const liked = useLiked(song?.id);
   if (!song || isLocalFile(song.id)) return null;
@@ -120,7 +96,7 @@ export function MiniPlayer() {
     <div className="mini" onClick={() => set({ nowPlaying: true })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && set({ nowPlaying: true })} aria-label="Buka pemutar">
       <Artwork src={art(song)} />
       <div className="meta">
-        <div className="title ellipsis" style={{ fontSize: 14 }}>{song.title}</div>
+        <div className="title ellipsis">{song.title}</div>
         <div className="sub ellipsis">{waiting ? 'Menunggu sambungan…' : song.artist}</div>
       </div>
       <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center' }}>
@@ -156,9 +132,9 @@ function VolumeControl() {
   );
 }
 
-function KaraokeButton() {
+export function KaraokeButton() {
   const karaoke = usePlayer((s) => s.karaoke);
-  return <button className={`icon-btn ${karaoke ? 'on' : ''}`} aria-label="Mode Karaoke" title="Mode Karaoke (vokal dihilangkan)" onClick={() => { setKaraoke(!karaoke); if (!karaoke) toast('Karaoke (beta): vokal dikurangi tanpa AI — hasilnya belum sempurna, musik bisa terdengar aneh'); }}><MicVocal size={20} /></button>;
+  return <button className={`icon-btn ${karaoke ? 'on' : ''}`} data-l="Karaoke" aria-label="Mode Karaoke" title="Mode Karaoke (vokal dihilangkan)" onClick={() => { setKaraoke(!karaoke); if (!karaoke) toast('Karaoke (beta): vokal dikurangi tanpa AI — hasilnya belum sempurna, musik bisa terdengar aneh'); }}><MicVocal size={20} /></button>;
 }
 
 export function PlayerBar() {
@@ -198,7 +174,8 @@ export function PlayerBar() {
       <div className="pb-right">
         <KaraokeButton />
         <button className={`icon-btn ${ui.panel === 'lyrics' ? 'on' : ''}`} aria-label="Lirik" title="Lirik" onClick={() => ui.set({ panel: ui.panel === 'lyrics' ? null : 'lyrics' })}><ScrollText size={20} /></button>
-        <FloatingLyricsButton />
+        <BubbleButton />
+        <MiniWindowButton />
         <button className={`icon-btn ${ui.panel === 'queue' ? 'on' : ''}`} aria-label="Antrean" title="Antrean" onClick={() => ui.set({ panel: ui.panel === 'queue' ? null : 'queue' })}><ListMusic size={20} /></button>
         <VolumeControl />
         <button className="icon-btn" aria-label="Buka layar pemutar" title="Layar pemutar (lirik, video, antrean)" disabled={!song} onClick={() => ui.set({ nowPlaying: true })}><Maximize2 size={18} /></button>
@@ -207,19 +184,21 @@ export function PlayerBar() {
   );
 }
 
+const DECK = [['lyrics', 'Lirik'], ['queue', 'Antrean'], ['about', 'Tentang']] as const;
+/** Dek kanan laptop: lirik, antrean, atau keterangan lagu di samping halaman mana pun. */
 export function SidePanel() {
   const panel = useUi((s) => s.panel);
   const set = useUi((s) => s.set);
   const song = usePlayer((s) => s.queue[s.index]);
   if (!panel) return null;
   return (
-    <aside className="side-panel">
-      <div className="head">
-        {panel === 'queue' ? 'Antrean' : 'Lirik'}
+    <aside className="side-panel" aria-label="Dek lagu">
+      <div className="head tabs" role="tablist">
+        {DECK.map(([k, l]) => <button key={k} role="tab" aria-selected={panel === k} className={`tab ${panel === k ? 'on' : ''}`} onClick={() => set({ panel: k })}>{l}</button>)}
         <button className="icon-btn sm" aria-label="Tutup panel" onClick={() => set({ panel: null })}><X size={18} /></button>
       </div>
-      <div className="body" style={panel === 'lyrics' ? { padding: 0, display: 'flex' } : undefined}>
-        {panel === 'queue' ? <QueueList /> : song ? <div style={{ flex: 1, display: 'flex', minHeight: 0 }}><LyricsView song={song} compact /></div> : null}
+      <div className={`body ${panel === 'lyrics' ? 'fill' : ''}`}>
+        {panel === 'queue' ? <QueueList /> : !song ? null : panel === 'lyrics' ? <LyricsView song={song} compact /> : <SongAbout key={song.id} song={song} close={() => {}} />}
       </div>
     </aside>
   );
@@ -253,121 +232,22 @@ export function MoreSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function NowPlaying() {
-  const ui = useUi();
-  const song = usePlayer((s) => s.queue[s.index]);
-  const from = usePlayer((s) => s.from);
-  const duration = usePlayer((s) => s.duration);
-  const mode = usePlayer((s) => s.mode);
-  const karaoke = usePlayer((s) => s.karaoke);
-  const videoMode = useSettings((s) => s.videoMode);
-  const dynamicColor = useSettings((s) => s.dynamicColor);
-  const lyricsCard = useSettings((s) => s.showLyricsCard);
-  const video = useVideo();
-  const pos = usePosition();
-  const [more, setMore] = useState(false);
-  const [tab, setTab] = useState<'lyrics' | 'queue'>('lyrics');
-  const nav = useNavigate();
-  useEffect(() => {
-    if (!ui.nowPlaying) return;
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.scrim') && ui.set({ nowPlaying: false });
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, [ui.nowPlaying]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!song) ui.set({ nowPlaying: false }); }, [song]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!ui.nowPlaying || !song) return null;
-  const close = () => ui.set({ nowPlaying: false, npTab: null });
-  // Video dari mode YouTube → layar tonton ala YouTube.
-  if (song.yt) return <WatchView close={close} />;
-  const mobileTab = ui.npTab;
-  const big = art(song, true);
-  const showVideo = video.active && video.ready;
-  const canVideo = mode === 'stream' && !isLocalFile(song.id);
+/** Gelembung lirik di atas semua halaman Freease (lihat LyricBubble). */
+export function BubbleButton() {
+  const on = useSettings((s) => s.bubble);
+  const set = useSettings((s) => s.set);
   return (
-    <div className={`np ${showVideo && !mobileTab ? 'theater' : ''}`} role="dialog" aria-label="Sedang diputar">
-      {dynamicColor && <div className="np-bg" style={{ backgroundImage: big ? `url("${big}")` : undefined }} />}
-      <div className="np-top">
-        <button className="icon-btn" aria-label="Tutup" onClick={close}><ChevronDown size={26} /></button>
-        <div className="from">{from ? <>DIPUTAR DARI{' '}<br /><b style={{ color: 'var(--text)' }}>{from}</b></> : 'SEDANG DIPUTAR'}</div>
-        <button className="icon-btn" aria-label="Lainnya" onClick={() => setMore(true)}><MoreHorizontal size={22} /></button>
-      </div>
-      <div className="np-body">
-        <div className="np-main">
-          {mobileTab ? (
-            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', margin: '0 -24px' }} className="np-tabs-mobile">
-              {mobileTab === 'lyrics' ? <LyricsView song={song} /> : <div style={{ overflowY: 'auto', padding: '0 12px' }}><QueueList /></div>}
-            </div>
-          ) : (
-            <>
-              {(canVideo || showVideo) && (
-                <div className="np-seg">
-                  {canVideo && (
-                    <div className="seg" role="group" aria-label="Tampilan">
-                      <button className={!videoMode ? 'on' : ''} onClick={() => setVideoMode(false)}><Music2 size={15} />Lagu</button>
-                      <button className={videoMode ? 'on' : ''} onClick={() => setVideoMode(true)}><Clapperboard size={15} />Video</button>
-                    </div>
-                  )}
-                  {showVideo && <button className="icon-btn sm" aria-label="Layar penuh" title="Layar penuh (atau ketuk dua kali video)" onClick={() => void enterFullscreen(videoHost)}><Maximize size={18} /></button>}
-                </div>
-              )}
-              <div className="np-art">
-                {showVideo ? <VideoSlot host={videoHost} className="np-video" /> : (
-                  <div style={{ position: 'relative' }}>
-                    <Artwork src={big} style={{ background: `#1c1c26 url("${art(song) ?? ''}") center / cover` }} />
-                    {video.active && !video.ready && <div className="sub" style={{ position: 'absolute', left: 0, right: 0, bottom: -26, textAlign: 'center' }}>Memuat video…</div>}
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-          <div className="np-title">
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="t ellipsis">{song.title}</div>
-              <div className="sub ellipsis" style={{ fontSize: 15, cursor: song.artistId ? 'pointer' : undefined }} onClick={() => { if (song.artistId) { close(); nav(`/artist/${song.artistId}`); } }}>{song.artist}</div>
-            </div>
-            <BoredButton size={22} />
-            <LikeButton size={24} />
-          </div>
-          <div style={{ marginTop: 14 }}><Seekbar pos={pos} duration={duration} onSeek={seek} /></div>
-          <div className="np-controls">
-            <ShuffleButton />
-            <button className="icon-btn" style={{ width: 52, height: 52 }} aria-label="Sebelumnya" onClick={prev}><SkipBack size={30} fill="currentColor" /></button>
-            <PlayPause big />
-            <button className="icon-btn" style={{ width: 52, height: 52 }} aria-label="Berikutnya" onClick={() => next()}><SkipForward size={30} fill="currentColor" /></button>
-            <RepeatButton />
-          </div>
-          <div className="np-extra">
-            <KaraokeButton />
-            <div style={{ display: 'flex', gap: 4 }}>
-              <button className={`icon-btn np-tabs-mobile ${mobileTab === 'lyrics' ? 'on' : ''}`} aria-label="Lirik" onClick={() => ui.set({ npTab: mobileTab === 'lyrics' ? null : 'lyrics' })}><ScrollText size={20} /></button>
-              <FloatingLyricsButton />
-              <button className={`icon-btn np-tabs-mobile ${mobileTab === 'queue' ? 'on' : ''}`} aria-label="Antrean" onClick={() => ui.set({ npTab: mobileTab === 'queue' ? null : 'queue' })}><ListMusic size={20} /></button>
-            </div>
-            <button className="icon-btn" aria-label="Kecepatan & timer" onClick={() => setMore(true)}><Timer size={20} /></button>
-          </div>
-          {lyricsCard && !mobileTab && <LyricsCard song={song} onOpen={() => ui.set({ npTab: 'lyrics' })} />}
-          {karaoke && <div className="sub" style={{ textAlign: 'center', marginTop: 8, color: 'var(--a)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}><MicVocal size={16} />Mode Karaoke aktif (beta — belum sempurna)</div>}
-        </div>
-        <div className="np-side">
-          <div className="tabs">
-            <button className={`tab ${tab === 'lyrics' ? 'on' : ''}`} onClick={() => setTab('lyrics')}>Lirik</button>
-            <button className={`tab ${tab === 'queue' ? 'on' : ''}`} onClick={() => setTab('queue')}>Antrean</button>
-          </div>
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflowY: tab === 'queue' ? 'auto' : undefined, padding: tab === 'queue' ? '8px' : 0 }}>
-            {tab === 'lyrics' ? <LyricsView song={song} /> : <QueueList />}
-          </div>
-        </div>
-      </div>
-      {more && <MoreSheet onClose={() => setMore(false)} />}
-    </div>
+    <button className={`icon-btn ${on ? 'on' : ''}`} data-l="Melayang" aria-label="Lirik melayang" aria-pressed={on} title="Lirik melayang di dalam Freease" onClick={() => { set({ bubble: !on }); toast(on ? 'Lirik melayang ditutup' : 'Lirik melayang tampil di semua halaman Freease; geser sesukamu'); }}>
+      <MessageSquareQuote size={20} />
+    </button>
   );
 }
 
-/** Saat layar pemutar tertutup & mode player YouTube: video kecil mengambang (wajib terlihat). */
-export function FloatingLyricsButton() {
+/** Jendela kecil yang tetap tampil saat browsernya ditinggal. */
+export function MiniWindowButton() {
   const on = useLiveLyrics((l) => l.floating);
   return (
-    <button className={`icon-btn ${on ? 'on' : ''}`} aria-label="Lirik melayang" title="Lirik melayang" onClick={() => void toggleFloatingLyrics()}>
+    <button className={`icon-btn ${on ? 'on' : ''}`} data-l="Jendela" aria-label="Jendela mini" aria-pressed={on} title="Jendela mini: tetap tampil saat browser kamu tinggal" onClick={() => void toggleMiniWindow()}>
       <PictureInPicture2 size={20} />
     </button>
   );

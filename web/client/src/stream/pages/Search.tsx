@@ -29,16 +29,16 @@ export default function StreamSearch() {
   return (
     <div className="page">
       <div className="h1">Cari</div>
-      <form style={{ position: 'relative' }} onSubmit={(e) => { e.preventDefault(); const n = new URLSearchParams(sp); if (text.trim()) n.set('q', text.trim()); setSp(n, { replace: true }); input.current?.blur(); }}>
-        <SearchIcon size={20} style={{ position: 'absolute', left: 14, top: 12, color: 'var(--muted)' }} />
-        <input ref={input} className="field" style={{ paddingLeft: 44, paddingRight: 44, height: 46 }} placeholder="Judul anime, manga, manhwa, manhua…" value={text} onChange={(e) => setText(e.target.value)} aria-label="Cari anime dan komik" enterKeyHint="search" />
-        {text && <button type="button" className="icon-btn sm" style={{ position: 'absolute', right: 6, top: 7 }} aria-label="Hapus" onClick={() => { setText(''); setSp(new URLSearchParams(), { replace: true }); input.current?.focus(); }}><X size={18} /></button>}
+      <form className="search-box" onSubmit={(e) => { e.preventDefault(); const n = new URLSearchParams(sp); if (text.trim()) n.set('q', text.trim()); setSp(n, { replace: true }); input.current?.blur(); }}>
+        <SearchIcon size={20} />
+        <input ref={input} className="field" style={{ paddingRight: 56 }} placeholder="Judul anime, donghua, atau komik" value={text} onChange={(e) => setText(e.target.value)} aria-label="Cari anime dan komik" enterKeyHint="search" />
+        {text && <button type="button" className="icon-btn" style={{ right: 9 }} aria-label="Hapus" onClick={() => { setText(''); setSp(new URLSearchParams(), { replace: true }); input.current?.focus(); }}><X size={18} /></button>}
       </form>
 
       {!q ? (
         <>
           <div className="h2">Coba cari</div>
-          <div className="chips" style={{ flexWrap: 'wrap' }}>{IDEAS.map((i) => <button key={i} className="chip" onClick={() => setSp(new URLSearchParams({ q: i }), { replace: true })}>{i}</button>)}</div>
+          <div className="chips wrap">{IDEAS.map((i) => <button key={i} className="chip" onClick={() => setSp(new URLSearchParams({ q: i }), { replace: true })}>{i}</button>)}</div>
         </>
       ) : (
         <>

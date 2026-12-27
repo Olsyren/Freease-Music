@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { _allowInternalForTest, movingSite } from '../src/fuwa/net.js';
 import { SOURCES } from '../src/fuwa/manga.js';
+import { detail as animeDetail, episode as animeEpisode } from '../src/fuwa/anime.js';
 
 // Tes tidak menyentuh jaringan: alamat tujuan tidak perlu dicari di DNS.
 _allowInternalForTest(true);
@@ -36,10 +37,35 @@ test('situs yang pindah domain diikuti, tapi hanya bila nama situsnya sama', asy
   assert.equal(lain.base, 'https://example.net', 'pengalihan ke situs lain (domain dijual) tidak dipelajari');
 });
 
-test('Komiku: halaman bab dari data-src, iklan tidak ikut', async (t) => {
-  fake(t, { 'komiku.org': '<img src="https://komiku.org/x/uploads/sampul.jpg"><div id="Baca_Komik"><img src="https://komiku.org/asset/img/opening.webp"><img data-src="https://img.mangaku.top/wp-content/uploads/1-1.jpg" alt="gambar 1" class="klazy ww" id="1"><img data-src="https://img.mangaku.top/wp-content/uploads/1-2.jpg" class="klazy ww"><img src="https://thumbnail.komiku.to/uploads/lain.jpg"></div>' });
-  const p = await SOURCES.km.pages('/a-chapter-1/');
-  assert.deepEqual(p.map(asal), ['https://img.mangaku.top/wp-content/uploads/1-1.jpg', 'https://img.mangaku.top/wp-content/uploads/1-2.jpg']);
+test('Komiku: daftar, rincian semua bab, judul bernama lama, dan halaman bab dari JSON', async (t) => {
+  const c = { slug: 'one-piece', title: 'One Piece', thumbnail: { variants: { w358: 'https://image.komiku.to/a.webp' } }, type: { name: 'Manga' }, latest_chapter: { number: 3 }, status: { name: 'Ongoing' }, genres: [{ name: 'Action' }], synopsis: 'Isi.', alt_titles: ['Wan Pisu', 'One Piece'], creator: null };
+  const node = [{ chapter: 1, gated: 2, pages: 3 }, { id: 4 }, false, { pages: 5 }, 9, [6, 7], { src: 8, date: 10 }, { src: 11 }, 'https://img.x/1.webp', 77, ['Date', '2026'], 'https://img.x/2.webp'];
+  const seen = fake(t, {
+    '/api/comics?': JSON.stringify({ items: [c, { ...c, slug: 'bayar', is_premium: true }] }),
+    '/api/comics/one-piece/chapters': JSON.stringify({ chapters: [{ number: 3, slug: 'chapter-3', published_at: '2026-12-26T09:06:09.000Z' }, { number: 1.5, slug: 'chapter-1.5' }, { number: 1, slug: 'chapter-1' }, { number: 4, slug: 'chapter-4', is_premium: true }] }),
+    '/api/comics/one-piece': JSON.stringify({ comic: c }),
+    'komiku.org/manga/komik-one-piece-indo/': { status: 404 },
+    '/api/search?q=one%20piece': JSON.stringify({ items: [{ slug: 'one-piece-party', title: 'x' }, c] }),
+    '/one-piece-chapter-1/__data.json': JSON.stringify({ type: 'data', nodes: [{ data: [{ menus: 1 }, 'x'] }, null, { data: node }] }),
+  });
+  assert.deepEqual((await SOURCES.km.browse({ type: 'manga', page: 2 })).map((x) => [x.id, x.title, asal(x.cover), x.type, x.latest]), [['km:one-piece', 'One Piece', 'https://image.komiku.to/a.webp', 'Manga', '3']]);
+  assert.match(seen[0], /sort=popular&page=2&per_page=40&tipe=manga$/);
+  const d = await SOURCES.km.detail('one-piece');
+  assert.deepEqual([d.status, d.description, d.genres, d.altTitles, d.chapters.map((x) => [x.id, x.number])], ['Ongoing', 'Isi.', ['Action'], ['Wan Pisu'], [['km:/one-piece-chapter-1', '1'], ['km:/one-piece-chapter-1.5', '1.5'], ['km:/one-piece-chapter-3', '3']]]);
+  const old = await SOURCES.km.detail('komik-one-piece-indo');
+  assert.deepEqual([old.id, old.title, old.chapters.length], ['km:komik-one-piece-indo', 'One Piece', 3], 'judul tersimpan bernama lama tetap terbuka dengan id yang sama');
+  assert.deepEqual((await SOURCES.km.pages('/one-piece-chapter-1/')).map(asal), ['https://img.x/1.webp', 'https://img.x/2.webp']);
+});
+
+test('Animekompi: kiriman batch bukan episode', async (t) => {
+  const eps = [{ slug: 'a-batch-sub-indo', number: 0 }, { slug: 'a-episode-01', number: 1 }, { slug: 'a-episode-02', number: 2 }];
+  fake(t, {
+    '/api/anime/a': JSON.stringify({ anime: { slug: 'a', title: 'A' }, episodes: eps, batchDownloads: [] }),
+    '/api/episodes/a-episode-01': JSON.stringify({ episode: eps[1], anime: { slug: 'a', title: 'A' }, prev: eps[0], next: eps[2], episodeList: eps, sources: [], downloads: [] }),
+  });
+  assert.deepEqual((await animeDetail('a')).episodes.map((e) => e.number), ['2', '1']);
+  const e = await animeEpisode('a-episode-01');
+  assert.deepEqual([e.prev, e.next?.id, e.episodes.length], [null, 'a-episode-02', 2]);
 });
 
 test('Komikindo: kartu, rincian, dan halaman tema baru', async (t) => {

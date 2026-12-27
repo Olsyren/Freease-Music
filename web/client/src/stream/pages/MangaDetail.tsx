@@ -1,7 +1,7 @@
 // Detail komik: info, sinopsis, daftar bab (tanda sudah dibaca), lanjut membaca, dan judul yang sama di sumber lain.
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowDownUp, BookOpen, Info, Layers, Share2 } from 'lucide-react';
+import { ChevronLeft, ArrowDownUp, BookOpen, Info, Layers, Share2 } from 'lucide-react';
 import { ago, fs, routes, type Manga } from '../api';
 import { progressOf, seenOf, useStore } from '../store';
 import { FavButton, Failed, Img, PosterCard, Spinner, useLoad, useTitle } from '../ui';
@@ -38,14 +38,18 @@ export default function MangaDetail() {
   return (
     <div className="page" style={{ position: 'relative', isolation: 'isolate' }}>
       <div className="hero-bg" style={{ backgroundImage: m.cover ? [m.cover, m.coverAlt].filter(Boolean).map((u) => `url("${u}")`).join(', ') : undefined }} />
+      <div className="d-top">
+        <button className="icon-btn" aria-label="Kembali" onClick={() => (history.state?.idx > 0 ? nav(-1) : nav('/stream'))}><ChevronLeft size={24} /></button>
+        <button className="icon-btn" aria-label="Bagikan" onClick={() => void share(m.title)}><Share2 size={20} /></button>
+      </div>
       <div className="dhead">
         <div className="poster"><Img src={m.cover} spare={m.coverAlt} kind="manga" /></div>
         <div className="info">
-          <div className="sub" style={{ fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase', fontSize: 12 }}>{m.type || 'Komik'} · {m.source} · {m.lang === 'id' ? 'Bahasa Indonesia' : 'English'}</div>
+          <div className="sub">{m.type || 'Komik'} · {m.source} · {m.lang === 'id' ? 'Bahasa Indonesia' : 'English'}</div>
           <h1>{m.title}</h1>
           {(m.altTitles ?? []).length > 0 && <div className="alt ellipsis">{m.altTitles!.slice(0, 3).join(' · ')}</div>}
           <div className="meta-row">
-            {m.status && <span className={`pill ${m.status === 'Ongoing' ? 'grad' : ''}`}>{m.status}</span>}
+            {m.status && <span className={`tag ${m.status === 'Ongoing' ? 'hot' : ''}`}>{m.status}</span>}
             {m.author && <span>{m.author}</span>}
             <span className="dot">{m.chapters.length} bab</span>
             {latest?.at && <span className="dot">update {ago(latest.at)}</span>}
@@ -90,12 +94,12 @@ export default function MangaDetail() {
             {chapters.slice(0, 400).map((c) => (
               <div key={c.id} className={`ch-row ${seen.has(c.id) ? 'seen' : ''}`} role="link" tabIndex={0} onClick={() => nav(routes.read(m.id, c.id))} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && nav(routes.read(m.id, c.id))}>
                 <div className="n">{label(c.number, c.title)}{c.number && c.title && <small className="ellipsis">{c.title}</small>}</div>
-                {prog?.itemId === c.id && <span className="pill grad">Terakhir</span>}
+                {prog?.itemId === c.id && <span className="tag hot">Terakhir</span>}
                 {c.at ? <span className="when">{ago(c.at)}</span> : null}
               </div>
             ))}
           </div>
-          {chapters.length > 400 && <div className="sub" style={{ padding: 12 }}>Menampilkan 400 dari {chapters.length} bab — pakai kotak cari untuk bab lain.</div>}
+          {chapters.length > 400 && <div className="sub" style={{ padding: 12 }}>Menampilkan 400 dari {chapters.length} bab. Pakai kotak cari untuk bab lain.</div>}
         </>
       )}
     </div>

@@ -1,4 +1,4 @@
-import type { ArtistItem, PlaylistItem, Song } from './types';
+import { isAudius, type ArtistItem, type PlaylistItem, type Song } from './types';
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly blocked = false) {
@@ -16,6 +16,9 @@ async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
 }
 
 const q = (s: string) => encodeURIComponent(s);
+/** Keterangan lagu ikut dikirim: kalau YouTube menolak server, lagu yang sama dicari di Audius. */
+const hint = (s: Song) => (s.yt || !s.duration ? '' : `t=${q(s.title.slice(0, 200))}&a=${q(s.artist.slice(0, 200))}&d=${Math.round(s.duration)}`);
+const ask = (...p: (string | false)[]) => { const l = p.filter(Boolean); return l.length ? `?${l.join('&')}` : ''; };
 
 /** Browser bisa memutar opus (hampir semua; iPhone lama tidak) → kalau tidak, minta AAC dari server. */
 const OPUS = typeof document !== 'undefined' && document.createElement('audio').canPlayType('audio/webm; codecs="opus"') !== '';
@@ -28,7 +31,14 @@ export interface VideoInfo {
   uploadDate: string | null;
   chapters: { start: number; title: string }[];
   captions: { lang: string; name: string; kind: 'manual' | 'asr' }[];
+  views?: number | null;
+  channel?: string | null;
+  album?: string | null;
+  released?: string | null;
 }
+
+/** Potongan klip untuk latar pemutar: `video` null = tidak ada klip. `heat`: 100 angka 0-100 (paling sering diulang). */
+export interface Moment { video: string | null; start: number; heat: number[] }
 
 export const api = {
   config: () => get<{ needsPassword: boolean; authed: boolean; voice: string[]; version: string }>('/api/config'),
@@ -48,7 +58,7 @@ export const api = {
     return { items: (r[key] as T[]) ?? [], next: (r.next as string) ?? null };
   },
   searchMore: <T = unknown>(next: string, signal?: AbortSignal) => get<{ items: T[]; next: string | null }>(`/api/search?next=${q(next)}`, signal),
-  suggest: (s: string, signal?: AbortSignal, src: 'music' | 'youtube' = 'music') => get<string[]>(`/api/suggest?q=${q(s)}&src=${src}`, signal),
+  suggest: (s: string, signal?: AbortSignal, src = 'music') => get<string[]>(`/api/suggest?q=${q(s)}&src=${src}`, signal),
   song: (id: string) => get<Song>(`/api/song/${q(id)}`),
   related: (id: string, youtube = false) => get<Song[]>(`/api/related/${q(id)}${youtube ? '?src=youtube' : ''}`),
   artist: (id: string) => get<{ id: string; name: string; thumbnail?: string; description?: string; songs: Song[]; releases: PlaylistItem[] }>(`/api/artist/${q(id)}`),
@@ -58,19 +68,17 @@ export const api = {
       `/api/lyrics?id=${q(s.id)}&title=${q(s.title)}&artist=${q(s.artist)}&duration=${Math.round(s.duration || 0)}`,
     ),
   videoInfo: (id: string, signal?: AbortSignal) => get<VideoInfo>(`/api/videoinfo/${q(id)}`, signal),
+  moment: (s: Song, signal?: AbortSignal) => get<Moment>(`/api/moment/${q(s.id)}?title=${q(s.title)}&artist=${q(s.artist)}&duration=${Math.round(s.duration || 0)}`, signal),
   captions: (id: string, lang: string, signal?: AbortSignal) => get<{ lang: string; name: string; translated: boolean; cues: Cue[] }>(`/api/captions/${q(id)}?lang=${q(lang)}`, signal),
   translate: async (lines: string[], to = 'id'): Promise<string[]> => {
     const r = await fetch('/api/translate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lines, to }) });
     if (!r.ok) throw new ApiError((await r.json().catch(() => ({}))).error || 'Terjemahan gagal', r.status);
     return (await r.json()).lines;
   },
-  playable: (id: string) => get<{ ok: boolean; blocked?: boolean; busy?: boolean; gone?: boolean; retryAfter?: number; error?: string }>(`/api/playable/${q(id)}`),
+  playable: (s: Song) => get<{ ok: boolean; blocked?: boolean; busy?: boolean; gone?: boolean; retryAfter?: number; error?: string }>(`/api/playable/${q(s.id)}${ask(hint(s))}`),
   status: () => get<{ ytdlp: boolean | null; cookies: boolean; potProvider: boolean; cached: number; engine: string | null; memoryMb: number }>('/api/status'),
   diagnose: () => get<{ ok: boolean; engine: string | null; ms: number; blocked: boolean; message: string }>('/api/diagnose'),
-  streamUrl: (id: string, low = false) => {
-    const p = [low && 'q=low', !OPUS && 'f=m4a'].filter(Boolean).join('&');
-    return `/api/stream/${q(id)}${p ? `?${p}` : ''}`;
-  },
+  streamUrl: (s: Song, low = false) => `/api/stream/${q(s.id)}${ask(low && 'q=low', !OPUS && 'f=m4a', hint(s))}`,
   videoUrl: (id: string, height: number, codecs: string[]) => `/api/video/${q(id)}?h=${height}&c=${codecs.join(',')}`,
   formats: (id: string, codecs: string[]) => get<{ heights: number[] }>(`/api/formats/${q(id)}?c=${codecs.join(',')}`),
 };
@@ -79,7 +87,7 @@ export const api = {
 export function art(s: { id: string; thumbnail?: string | null }, big = false): string | undefined {
   const t = s.thumbnail || undefined;
   if (t && /googleusercontent|ggpht/.test(t)) return t.replace(/=w\d+-h\d+.*$|=s\d+.*$/, big ? '=w800-h800-l90-rj' : '=w226-h226-l90-rj');
-  if (!s.id.startsWith('file:') && /^[A-Za-z0-9_-]{11}$/.test(s.id)) return `https://i.ytimg.com/vi/${s.id}/${big ? 'hq720' : 'mqdefault'}.jpg`;
+  if (!isAudius(s.id) && /^[A-Za-z0-9_-]{11}$/.test(s.id)) return `https://i.ytimg.com/vi/${s.id}/${big ? 'hq720' : 'mqdefault'}.jpg`;
   return t;
 }
 

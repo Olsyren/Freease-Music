@@ -5,9 +5,13 @@ import type { Song } from '../lib/types';
 interface UiState {
   nowPlaying: boolean;
   npTab: 'lyrics' | 'queue' | null;
-  panel: 'queue' | 'lyrics' | null;
+  panel: 'queue' | 'lyrics' | 'about' | null;
   menu: Song | null;
   addTo: Song[] | null;
+  /** Lembar "Tambahkan ke antrean". */
+  queueAdd: boolean;
+  /** Lembar pemilih tema. */
+  themes: boolean;
   assistant: boolean;
   assistantWake: boolean;
   /** Perintah yang langsung dijalankan saat asisten dibuka ("oke freease, putar Tulus"). */
@@ -22,6 +26,8 @@ export const useUi = create<UiState>((set) => ({
   panel: null,
   menu: null,
   addTo: null,
+  queueAdd: false,
+  themes: false,
   assistant: false,
   assistantWake: false,
   assistantInitial: '',

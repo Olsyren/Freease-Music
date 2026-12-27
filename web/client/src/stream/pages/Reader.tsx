@@ -156,7 +156,7 @@ export default function Reader() {
   const zoom = (d: number) => { const w = Math.max(360, Math.min(1400, width + d)); setWidth(w); pref.width = w; };
 
   return (
-    <div className={`reader ${ui ? '' : 'hide-ui'} ${mode === 'paged' ? 'paged' : ''}`} data-own-arrows>
+    <div className={`reader on-media ${ui ? '' : 'hide-ui'} ${mode === 'paged' ? 'paged' : ''}`} data-own-arrows>
       <div className="rtop">
         <button className="icon-btn" aria-label="Kembali ke detail" onClick={() => nav(routes.manga(mangaId))}><ChevronLeft size={24} /></button>
         <div className="t">

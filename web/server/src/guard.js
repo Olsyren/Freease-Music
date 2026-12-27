@@ -50,7 +50,7 @@ export function securityHeaders(req, res, next) {
   res.setHeader('Permissions-Policy', 'microphone=(self), camera=(), geolocation=(), payment=()');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
-  // Iframe cuma boleh memuat host pemutar yang sudah diuji di sandbox (lihat fuwa/embed.js).
-  res.setHeader('Content-Security-Policy', `frame-src ${FRAME_SRC}; object-src 'none'; base-uri 'self'`);
+  // Iframe cuma boleh memuat host pemutar yang sudah diuji di sandbox (lihat fuwa/embed.js) dan pemutar resmi YouTube.
+  res.setHeader('Content-Security-Policy', `frame-src https://www.youtube.com ${FRAME_SRC}; object-src 'none'; base-uri 'self'`);
   next();
 }

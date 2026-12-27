@@ -1,34 +1,41 @@
-// Halaman pertama freease.cloud: pilih Freease Musik atau Freease Stream.
+// Halaman pertama freease.cloud: dua pintu besar, Musik dan Stream, dengan isi yang sedang ramai di dalamnya.
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Clapperboard, Music2 } from 'lucide-react';
-import './stream/stream.css';
+import { ArrowRight } from 'lucide-react';
+import { ThemeButton } from './components/ThemePicker';
+import { api, art } from './lib/api';
+import { useFetch } from './lib/hooks';
+import { fs } from './stream/api';
+
+function Fan({ pics, ar }: { pics: (string | null | undefined)[]; ar: string }) {
+  const list = [...new Set(pics.filter(Boolean) as string[])].slice(0, 5);
+  return (
+    <div className="ld-fan" aria-hidden="true" style={{ '--ar': ar } as React.CSSProperties}>
+      {list.map((src, i) => <img key={src} src={src} alt="" referrerPolicy="no-referrer" style={{ '--i': i, zIndex: 5 - i } as React.CSSProperties} onError={(e) => { e.currentTarget.style.display = 'none'; }} />)}
+    </div>
+  );
+}
 
 export default function Landing() {
   useEffect(() => { document.title = 'Freease'; }, []);
+  const songs = useFetch((s) => api.searchSongs('lagu indonesia terpopuler minggu ini', false, s), []);
+  const anime = useFetch((s) => fs.animeHome(s).then((h) => [...h.featured, ...h.trending, ...(h.op?.popular ?? []), ...h.latest].map((a) => a.cover)), []);
   return (
     <div className="landing">
-      <div className="brand-big"><img src="/logo.svg" alt="" />Freease</div>
-      <div className="tag">Musik, anime, donghua, dan komik dalam satu tempat, tanpa iklan.</div>
-      <div className="choices">
-        <Link to="/music" className="choice music">
-          <div className="glow" />
-          <div className="ico"><Music2 size={30} /></div>
-          <h2>Freease Musik</h2>
-          <p>Dengarkan lagu & video musik tanpa iklan.</p>
-          <div className="feat"><span>Lirik berwaktu</span><span>Karaoke</span><span>Offline</span></div>
-          <span className="go"><ArrowRight size={22} /></span>
+      <header className="ld-top"><div className="mark"><img src="/logo.svg" alt="" />Freease</div><ThemeButton /></header>
+      <main className="ld-doors">
+        <Link to="/music" className="ld-door">
+          <Fan ar="1" pics={(songs.data ?? []).map((s) => art(s, true))} />
+          <h2>Musik<ArrowRight strokeWidth={2.2} /></h2>
+          <p>Lagu dan video tanpa iklan, lengkap dengan lirik dan karaoke.</p>
         </Link>
-        <Link to="/stream" className="choice stream">
-          <div className="glow" />
-          <div className="ico"><Clapperboard size={30} /></div>
-          <h2>Freease Stream</h2>
-          <p>Nonton anime & donghua, baca manga, manhwa, manhua.</p>
-          <div className="feat"><span>Sub Indonesia</span><span>1080p</span><span>Terjemahan komik</span></div>
-          <span className="go"><ArrowRight size={22} /></span>
+        <Link to="/stream" className="ld-door">
+          <Fan ar="2/3" pics={anime.data ?? []} />
+          <h2>Stream<ArrowRight strokeWidth={2.2} /></h2>
+          <p>Anime, donghua, dan komik bersubtitle Indonesia.</p>
         </Link>
-      </div>
-      <Link to="/profile" className="foot"><img src="/pp-96.webp" alt="" />Dibuat oleh Olsyren</Link>
+      </main>
+      <footer className="ld-foot"><Link to="/profile"><img src="/pp-96.webp" alt="" />Dibuat oleh Olsyren</Link><span>Gratis, tanpa akun</span></footer>
     </div>
   );
 }

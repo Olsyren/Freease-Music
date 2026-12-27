@@ -87,6 +87,7 @@ WorkingDirectory=$ROOT/app/server
 EnvironmentFile=$ROOT/.env
 Environment=PATH=$ROOT/venv/bin:/usr/local/bin:/usr/bin:/bin
 Environment=PIP_NO_CACHE_DIR=1
+Environment=DATA_DIR=$ROOT/data
 # [default] membawa pemecah tantangan JavaScript YouTube (yt-dlp-ejs); tanpanya sebagian besar jalan yt-dlp gagal.
 # YouTube sering berubah: perbarui yt-dlp tiap layanan dinyalakan (gagal tidak menghalangi start).
 ExecStartPre=-$ROOT/venv/bin/pip install -q -U "yt-dlp[default]"
@@ -96,7 +97,7 @@ RestartSec=3
 MemoryMax=700M
 NoNewPrivileges=yes
 ProtectSystem=strict
-ReadWritePaths=$ROOT/venv
+ReadWritePaths=$ROOT/venv $ROOT/data
 ProtectHome=yes
 PrivateTmp=yes
 [Install]

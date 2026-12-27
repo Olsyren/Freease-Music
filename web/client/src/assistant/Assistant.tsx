@@ -267,7 +267,7 @@ export function AssistantPanel() {
     <div className="assistant" onClick={close}>
       <div className="panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Freease Smart">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div className="title" style={{ background: 'var(--accent-grad)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>Freease Smart</div>
+          <div className="title">Freease Smart</div>
           <button className="icon-btn sm" aria-label="Tutup" onClick={close}><X size={18} /></button>
         </div>
         <button className={`orb ${listening ? 'listen' : ''}`} aria-label="Dengarkan lagi" onClick={listen}><Mic size={40} /></button>

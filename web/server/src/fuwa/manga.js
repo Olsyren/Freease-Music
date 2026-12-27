@@ -31,65 +31,83 @@ function tidyChapters(list) {
 }
 
 // ---------------------------------------------------------------- Komiku (Indonesia)
-const KM = { site: 'https://komiku.org', api: 'https://api.komiku.org/' };
-const kmImg = (u) => imgUrl(u, 'https://komiku.org/');
-function kmList(html) {
-  const out = [];
-  const seen = new Set();
-  for (const m of html.matchAll(/<div class="bge">([\s\S]*?)<\/div>\s*<\/div>/g)) {
-    const b = m[1];
-    const slug = b.match(/href="[^"]*\/manga\/([^/"]+)\/?"/)?.[1];
-    const title = b.match(/<h3>\s*([\s\S]*?)\s*<\/h3>/)?.[1];
-    if (!slug || !title || seen.has(slug)) continue;
-    seen.add(slug);
-    const cover = b.match(/<img[^>]+(?:data-src|src)="(https?:[^"]+)"/)?.[1];
-    const type = b.match(/<b>\s*(Manga|Manhwa|Manhua)\s*<\/b>/i)?.[1] ?? null;
-    const latest = b.match(/Terbaru:?[\s\S]*?<span>\s*Chapter\s*([\d.]+)/i)?.[1] ?? b.match(/Chapter\s*([\d.]+)/i)?.[1] ?? null;
-    out.push({ id: 'km:' + slug, title: htmlLine(title), cover: kmImg(cover ? htmlLine(cover).split('?')[0] : null), type, latest, source: 'Komiku', lang: 'id' });
-  }
-  return out;
+// Sejak Desember 2026 situsnya di komiku.to: daftar, pencarian, rincian, dan bab lewat JSON.
+const KM = 'https://komiku.to';
+const kmImg = (u) => imgUrl(u, KM + '/');
+const kmCard = (c, type = null) => ({
+  id: 'km:' + c.slug, title: htmlLine(c.title), cover: kmImg(Object.values(c.thumbnail?.variants ?? {})[0] ?? null),
+  type: c.type?.name ?? type, latest: c.latest_chapter?.number != null ? String(c.latest_chapter.number) : null, source: 'Komiku', lang: 'id',
+});
+const kmCards = (j, type) => (j?.items ?? []).filter((c) => c.slug && c.title && !c.is_premium).map((c) => kmCard(c, type));
+
+/** Isi `__data.json` SvelteKit: satu larik datar, tiap angka di dalam objek menunjuk posisi nilainya. */
+export function unflatten(data) {
+  const memo = new Map();
+  const at = (i) => {
+    if (!Number.isInteger(i) || i < 0) return null;
+    if (memo.has(i)) return memo.get(i);
+    const v = data[i];
+    if (!v || typeof v !== 'object') return v;
+    if (Array.isArray(v) && typeof v[0] === 'string') return null;
+    const out = Array.isArray(v) ? [] : {};
+    memo.set(i, out);
+    for (const [k, x] of Object.entries(v)) out[k] = at(x);
+    return out;
+  };
+  return at(0);
 }
+
+/** Judul yang disimpan sebelum situsnya pindah memakai nama lama; dicari nama barunya sekali. */
+const kmSlug = (old) => cached('km-slug:' + old, 24 * 60 * MIN, async () => {
+  const r = await quiet(fetchText(`https://komiku.org/manga/${encodeURIComponent(old)}/`, { allowStatus: true }), 6000, null);
+  const moved = r && new URL(r.url).pathname.match(/^\/manga\/([^/]+)\/?$/)?.[1];
+  if (moved && moved !== old) return moved;
+  const bare = old.replace(/^(?:komik|manga|\d+)-/, '').replace(/-(?:indonesia|indo|id)$/, '');
+  const hits = kmCards(await fetchJson(`${KM}/api/search?q=${encodeURIComponent(bare.replace(/-/g, ' '))}`)).map((x) => x.id.slice(3));
+  const hit = hits.find((x) => x === bare) ?? hits.find((x) => x.startsWith(bare + '-'));
+  if (!hit) throw new SourceError('Tidak ditemukan di sumber', 404);
+  return hit;
+});
+
 const komiku = {
   name: 'Komiku', lang: 'id',
   async browse({ order = 'popular', page = 1, type, genre } = {}) {
-    const o = order === 'latest' ? 'modified' : 'meta_value_num';
-    const path = page > 1 ? `manga/page/${page}/` : 'manga/';
-    const q = new URLSearchParams({ orderby: o });
-    if (type) q.set('tipe', String(type).toLowerCase());
+    const q = new URLSearchParams({ sort: order === 'latest' ? 'latest' : 'popular', page: String(page), per_page: '40' });
+    const kind = type ? String(type).toLowerCase() : '';
+    if (kind) q.set('tipe', kind);
     if (genre) q.set('genre', String(genre).toLowerCase().replace(/[^a-z0-9]+/g, '-'));
-    const { text } = await fetchText(`${KM.api}${path}?${q}`);
-    return kmList(text);
+    return kmCards(await fetchJson(`${KM}/api/comics?${q}`), kind ? kind[0].toUpperCase() + kind.slice(1) : null);
   },
   async search(q) {
-    const { text } = await fetchText(`${KM.api}?post_type=manga&s=${encodeURIComponent(q)}`);
-    return kmList(text);
+    return kmCards(await fetchJson(`${KM}/api/search?q=${encodeURIComponent(q)}`));
   },
   async detail(raw) {
-    const { text: h } = await fetchText(`${KM.site}/manga/${encodeURIComponent(raw)}/`);
-    const row = (label) => { const m = h.match(new RegExp(`<td>${label}:?</td>\\s*<td[^>]*>([\\s\\S]*?)</td>`)); return m ? htmlText(m[1]) || null : null; };
-    const title = row('Judul') ?? htmlLine(h.match(/<meta property="og:title" content="(?:Komik )?([^"]+)"/)?.[1] ?? raw);
-    const chapters = [...h.matchAll(/<td class="judulseries">[\s\S]*?<a href="(\/[^"]+)"[^>]*>[\s\S]*?<b>([\s\S]*?)<\/b>[\s\S]*?<td class="tanggalseries">\s*([^<]*?)\s*<\/td>/g)].map((m) => {
-      const label = htmlLine(m[2]);
-      const [d, mo, y] = m[3].split('/').map(Number);
-      return { id: 'km:' + m[1], number: chapterNum(label), title: /^Chapter\s+[\d.]+$/i.test(label) ? null : label, at: y ? Date.UTC(y, mo - 1, d) : null };
+    let slug = raw;
+    const load = () => Promise.all(['', '/chapters'].map((x) => fetchJson(`${KM}/api/comics/${encodeURIComponent(slug)}${x}`)));
+    const [j, list] = await load().catch(async (e) => {
+      if (e.status !== 404) throw e;
+      slug = await kmSlug(raw);
+      return load();
     });
+    const c = j.comic;
+    if (!c) throw new SourceError('Tidak ditemukan di sumber', 404);
     return {
-      id: 'km:' + raw, title, source: 'Komiku', lang: 'id',
-      cover: kmImg(htmlLine(h.match(/<meta property="og:image" content="([^"]+)"/)?.[1] ?? '').replace(/(komiku\.\w+\/[^?]*)\?.*$/, '$1') || null),
-      description: htmlText(h.match(/<p class="desc"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? ''),
-      genres: [...h.matchAll(/<li class="genre">[\s\S]*?<span>([\s\S]*?)<\/span>/g)].map((m) => htmlLine(m[1])),
-      status: status(row('Status')), author: row('Author') ?? row('Pengarang'), type: row('Tipe') ?? row('Jenis Komik'),
-      altTitles: (row('Judul Alternatif') ?? row('Judul Indonesia') ?? '').split(/[,/]/).map((s) => s.trim()).filter((s) => s && s !== title),
-      chapters: tidyChapters(chapters),
+      ...kmCard(c), id: 'km:' + raw,
+      description: htmlText(c.synopsis ?? c.summary ?? ''),
+      genres: (c.genres ?? []).map((g) => g.name),
+      status: status(c.status?.name), author: c.creator?.name ?? null,
+      altTitles: (c.alt_titles ?? []).filter((x) => x && x !== c.title),
+      chapters: tidyChapters((list.chapters ?? []).filter((x) => x.slug && !x.is_premium).map((x) => ({
+        id: `km:/${slug}-${x.slug}`, number: x.number != null ? String(x.number) : chapterNum(x.slug),
+        title: htmlLine(x.title ?? '') || null, at: Date.parse(x.published_at) || null,
+      }))),
     };
   },
   async pages(raw) {
-    const { text: h } = await fetchText(KM.site + raw);
-    const start = Math.max(0, h.indexOf('id="Baca_Komik"'));
-    // Halaman komik bertanda kelas `klazy`/`ww`; sisanya iklan dan sampul judul lain.
-    const imgs = [...h.slice(start).matchAll(/<img\b[^>]*>/g)].map((m) => m[0])
-      .map((t) => ({ t, u: htmlLine((t.match(/\sdata-src="(https:[^"]+)"/) ?? t.match(/\ssrc="(https:[^"]+)"/))?.[1] ?? '') }))
-      .filter(({ t, u }) => u.includes('/upload') && (/class="[^"]*\b(?:klazy|ww)\b/.test(t) || /^https:\/\/img\.komiku/.test(u))).map((x) => x.u);
+    const j = await fetchJson(`${KM}${raw.replace(/\/+$/, '')}/__data.json`);
+    const page = (j.nodes ?? []).filter((n) => n?.data).map((n) => unflatten(n.data)).find((n) => n?.chapter);
+    if (page?.locked || page?.gated) throw new SourceError('Bab ini terkunci di sumbernya', 404);
+    const imgs = (page?.pages?.pages ?? []).map((x) => x.src).filter((u) => /^https:/.test(u ?? ''));
     return [...new Set(imgs)].map(kmImg);
   },
 };

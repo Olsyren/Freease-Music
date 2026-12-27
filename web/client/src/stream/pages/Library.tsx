@@ -30,7 +30,7 @@ export default function StreamLibrary() {
     <div className="page">
       <div className="h1">Koleksi</div>
       <div className="chips">
-        <button className={`chip ${tab === 'lanjut' ? 'on' : ''}`} onClick={() => setTab('lanjut')}><History size={14} style={{ verticalAlign: -2 }} /> Lanjutkan · {items.length}</button>
+        <button className={`chip ${tab === 'lanjut' ? 'on' : ''}`} onClick={() => setTab('lanjut')}>Lanjutkan · {items.length}</button>
         <button className={`chip ${tab === 'anime' ? 'on' : ''}`} onClick={() => setTab('anime')}>Anime tersimpan · {anime.length}</button>
         <button className={`chip ${tab === 'komik' ? 'on' : ''}`} onClick={() => setTab('komik')}>Komik tersimpan · {manga.length}</button>
       </div>
@@ -38,7 +38,7 @@ export default function StreamLibrary() {
       {tab === 'lanjut' && (items.length === 0 ? (
         <div className="empty"><History size={44} /><div className="title">Belum ada riwayat</div>Anime yang kamu tonton dan komik yang kamu baca muncul di sini.<Link className="btn primary" to="/stream">Jelajahi</Link></div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 18 }}>
+        <div className="grid-episodes">
           {items.map((p) => (
             <div key={p.key} style={{ position: 'relative' }}>
               <EpisodeCard to={p.kind === 'anime' ? routes.watch(p.itemId) : routes.read(p.id, p.itemId)} image={p.cover} title={p.title} ep={p.itemLabel} badge={`${p.kind === 'anime' ? 'Anime' : 'Komik'} · ${ago(p.updatedAt)}`}

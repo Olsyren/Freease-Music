@@ -70,7 +70,7 @@ export async function home() {
     },
     op: { latest: op, popular: opHot },
     featured: cards(h.featured),
-    latest: (h.latestEpisodes ?? []).map((e) => ({
+    latest: (h.latestEpisodes ?? []).filter(watchable).map((e) => ({
       ...card(e), episode: num(e.episodeNumber), episodeId: e.slug, at: e.createdAt ?? null,
     })),
     trending: cards(h.trendingToday),
@@ -111,7 +111,7 @@ export async function donghuaHome() {
 
 export async function latestEpisodes(page = 1) {
   const j = await api(`/api/episodes?page=${Math.max(1, page | 0 || 1)}`).catch(() => null);
-  if (j?.data) return { items: j.data.map((e) => ({ ...card({ ...e, slug: e.animeSlug }), episode: num(e.episodeNumber ?? e.number), episodeId: e.slug, at: e.createdAt ?? null })), totalPages: j.totalPages ?? 1 };
+  if (j?.data) return { items: j.data.filter(watchable).map((e) => ({ ...card({ ...e, slug: e.animeSlug }), episode: num(e.episodeNumber ?? e.number), episodeId: e.slug, at: e.createdAt ?? null })), totalPages: j.totalPages ?? 1 };
   const h = await home();
   return { items: h.latest, totalPages: 1 };
 }
@@ -181,13 +181,16 @@ export function checkSlug(s) {
   return String(s);
 }
 
+/** Kiriman "batch" Animekompi (kumpulan tautan unduhan) tercatat sebagai episode 0 tanpa video. */
+const watchable = (e) => !!e?.slug && !/(?:^|-)batch(?:-|$)/.test(e.slug);
+
 export async function detail(slug) {
   const other = moduleOf(slug);
   if (other) return other.detail(slug);
   const j = await api('/api/anime/' + encodeURIComponent(checkSlug(slug)));
   if (!j?.anime) throw new SourceError('Anime tidak ditemukan', 404);
   const a = card({ ...j.anime, genres: j.genres });
-  const eps = (j.episodes ?? []).filter((e) => e.slug).map((e) => ({
+  const eps = (j.episodes ?? []).filter(watchable).map((e) => ({
     id: e.slug, number: num(e.number ?? e.numberLabel), title: e.title || `Episode ${num(e.number)}`, at: e.releasedAt ?? e.createdAt ?? null, views: e.views ?? null,
   }));
   eps.sort((x, y) => (Number(y.number) || 0) - (Number(x.number) || 0));
@@ -207,14 +210,14 @@ export async function episode(epSlug, opts = {}) {
   const ep = j?.episode;
   if (!ep) throw new SourceError('Episode tidak ditemukan', 404);
   const { sources, more } = await servers('ep:' + slug, opts, () => openAll(j.sources ?? []));
-  const list = (j.episodeList ?? []).filter((e) => e.slug).map((e) => ({ id: e.slug, number: num(e.number ?? e.numberLabel), title: e.title || `Episode ${num(e.number)}` }));
+  const list = (j.episodeList ?? []).filter(watchable).map((e) => ({ id: e.slug, number: num(e.number ?? e.numberLabel), title: e.title || `Episode ${num(e.number)}` }));
   return {
     id: slug,
     number: num(ep.number ?? ep.numberLabel),
     title: ep.title || `Episode ${num(ep.number)}`,
     anime: j.anime ? card({ ...j.anime, genres: j.genres }) : null,
-    prev: j.prev?.slug ? { id: j.prev.slug, number: num(j.prev.number) } : null,
-    next: j.next?.slug ? { id: j.next.slug, number: num(j.next.number) } : null,
+    prev: watchable(j.prev) ? { id: j.prev.slug, number: num(j.prev.number) } : null,
+    next: watchable(j.next) ? { id: j.next.slug, number: num(j.next.number) } : null,
     sources, more,
     downloads: (j.downloads ?? []).filter((d) => /^https?:/.test(d.url || '')).map((d) => ({ label: d.label, resolution: d.resolution ?? null, url: d.url })),
     episodes: list,

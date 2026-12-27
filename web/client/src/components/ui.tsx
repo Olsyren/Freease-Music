@@ -13,8 +13,8 @@ export function Artwork({ src, className = 'thumb', alt = '', round, style }: { 
   const use = src && tries ? smaller(src) : src;
   if (!use || tries > 1) {
     return (
-      <div className={className} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg,#2a2a3c,#1c1c28)', borderRadius: round ? '50%' : undefined, ...style }}>
-        <Music2 size={20} color="#6b6b80" />
+      <div className={`${className} none`} style={{ borderRadius: round ? '50%' : undefined, ...style }}>
+        <Music2 size={20} />
       </div>
     );
   }
@@ -44,9 +44,7 @@ export function SongRow({ song, onPlay, index, wide, extra }: { song: Song; onPl
         <div style={{ position: 'relative' }}>
           <Artwork src={art(song)} />
           {cur && (
-            <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 6 }}>
-              <PlayingBars paused={!playing} />
-            </div>
+            <div className="art-on"><PlayingBars paused={!playing} /></div>
           )}
         </div>
       )}
@@ -119,7 +117,7 @@ export function Seekbar({ pos, duration, onSeek }: { pos: number; duration: numb
   return (
     <div className="seek">
       <span className="time">{fmtTime(preview ?? pos)}</span>
-      <Slider value={pos} max={duration || 1} onChange={setPreview} onCommit={(v) => { setPreview(null); onSeek(v); }} label="Posisi lagu" />
+      <Slider value={duration ? pos : 0} max={duration || 1} onChange={setPreview} onCommit={(v) => { setPreview(null); onSeek(v); }} label="Posisi lagu" />
       <span className="time">{fmtTime(duration)}</span>
     </div>
   );
@@ -129,8 +127,8 @@ export function PlayPause({ big, grad }: { big?: boolean; grad?: boolean }) {
   const playing = usePlayer((s) => s.playing);
   const buffering = usePlayer((s) => s.buffering);
   return (
-    <button className={`play-btn ${big ? 'big' : ''} ${grad ? 'grad' : ''}`} aria-label={playing ? 'Jeda' : 'Putar'} onClick={() => import('../player/player').then((p) => p.toggle())}>
-      {buffering && playing ? <div className="spinner" style={{ width: big ? 30 : 22, height: big ? 30 : 22, borderTopColor: grad ? '#fff' : '#000' }} /> : playing ? <Pause size={big ? 30 : 22} fill="currentColor" /> : <Play size={big ? 30 : 22} fill="currentColor" style={{ marginLeft: 3 }} />}
+    <button className={`play-btn ${big ? 'big' : ''} ${grad ? 'grad' : ''}`} data-tv-first={big || undefined} aria-label={playing ? 'Jeda' : 'Putar'} onClick={() => import('../player/player').then((p) => p.toggle())}>
+      {buffering && playing ? <div className="spinner" /> : playing ? <Pause size={big ? 30 : 22} fill="currentColor" /> : <Play size={big ? 30 : 22} fill="currentColor" style={{ marginLeft: 3 }} />}
     </button>
   );
 }
@@ -150,7 +148,7 @@ export function Empty({ icon, title, sub, action }: { icon: ReactNode; title: st
   );
 }
 
-export function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+export function Sheet({ onClose, children, wide }: { onClose: () => void; children: ReactNode; wide?: boolean }) {
   const scrim = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Hanya lembar teratas yang menutup; preventDefault menahan layar pemutar di bawahnya ikut tertutup.
@@ -164,7 +162,7 @@ export function Sheet({ onClose, children }: { onClose: () => void; children: Re
   }, [onClose]);
   return (
     <div className="scrim" ref={scrim} onClick={onClose}>
-      <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog">
+      <div className={`sheet ${wide ? 'wide' : ''}`} onClick={(e) => e.stopPropagation()} role="dialog">
         <div className="grip" />
         {children}
       </div>
@@ -172,24 +170,25 @@ export function Sheet({ onClose, children }: { onClose: () => void; children: Re
   );
 }
 
-export function Card({ to, onClick, image, title, sub, round, onPlay, onRemove }: { to?: string; onClick?: () => void; image?: string | null; title: string; sub?: string; round?: boolean; onPlay?: () => void; onRemove?: () => void }) {
+export function Card({ to, onClick, image, title, sub, round, onPlay, onRemove }: { to?: string; onClick?: () => void; image?: string | null; title: ReactNode; sub?: string; round?: boolean; onPlay?: () => void; onRemove?: () => void }) {
+  const name = typeof title === 'string' ? title : 'playlist ini';
   const body = (
     <>
       <div className="cover">
         <Artwork src={image} round={round} />
         {onRemove && (
-          <button className="card-remove" aria-label={`Hapus ${title} dari riwayat`} title="Hapus dari riwayat" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onRemove(); }}>
+          <button className="card-remove" aria-label={`Hapus ${name} dari riwayat`} title="Hapus dari riwayat" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onRemove(); }}>
             <X size={14} />
           </button>
         )}
         {onPlay && (
-          <button className="play-btn grad hover-play" aria-label={`Putar ${title}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); onPlay(); }}>
+          <button className="play-btn grad hover-play" aria-label={`Putar ${name}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); onPlay(); }}>
             <Play size={20} fill="currentColor" style={{ marginLeft: 2 }} />
           </button>
         )}
       </div>
-      <div className="title ellipsis" style={{ fontSize: 14, textAlign: round ? 'center' : undefined }}>{title}</div>
-      {sub && <div className="sub ellipsis" style={{ textAlign: round ? 'center' : undefined }}>{sub}</div>}
+      <div className="title ellipsis">{title}</div>
+      {sub && <div className="sub ellipsis">{sub}</div>}
     </>
   );
   return to ? <Link to={to} className={`card ${round ? 'round' : ''}`}>{body}</Link> : <div className={`card ${round ? 'round' : ''}`} onClick={onClick} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onClick?.()}>{body}</div>;
@@ -256,7 +255,7 @@ export function Picker<T extends string | number>({ value, onChange, items, titl
       </button>
       {open && (
         <Sheet onClose={() => setOpen(false)}>
-          <div className="title" style={{ fontSize: 17, margin: '2px 4px 10px' }}>{title}</div>
+          <div className="dialog" style={{ paddingBottom: 0 }}><h3>{title}</h3></div>
           <div className="picker-list">
             {items.map(([v, l]) => (
               <button key={String(v)} className={`picker-item ${v === value ? 'on' : ''}`} autoFocus={v === value} onClick={() => { onChange(v); setOpen(false); }}>

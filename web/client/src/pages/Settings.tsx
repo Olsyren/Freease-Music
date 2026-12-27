@@ -6,10 +6,11 @@ import { useLibrary } from '../lib/hooks';
 import { looksLikeTv } from '../lib/remote';
 import { Artwork } from '../components/ui';
 import { exportBackup, importBackup } from '../lib/backup';
-import { ACCENTS, EQ_FREQS, EQ_PRESETS, useSettings } from '../lib/settings';
+import { EQ_FREQS, EQ_PRESETS, useSettings } from '../lib/settings';
 import { toast } from '../lib/toast';
 import { setKaraoke, setSleep, setSpeed, usePlayer } from '../player/player';
-import { floatingSupported, toggleFloatingLyrics, useLiveLyrics } from '../player/liveLyrics';
+import { floatingSupported, toggleMiniWindow, useLiveLyrics } from '../player/liveLyrics';
+import { ThemeCards, ThemeOptions } from '../components/ThemePicker';
 import { Picker, Switch } from '../components/ui';
 import { hasDevVoice } from '../assistant/Assistant';
 
@@ -38,6 +39,31 @@ function useStorage() {
   return text;
 }
 
+/** Lompat ke bagian: halamannya panjang, jadi daftarnya ikut menempel di atas. */
+function GroupNav() {
+  const box = useRef<HTMLDivElement>(null);
+  const [names, setNames] = useState<string[]>([]);
+  const [at, setAt] = useState('');
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const main = box.current!.closest('.main')!, all = [...main.querySelectorAll<HTMLElement>('.set-group')];
+    setNames(all.map((e) => e.textContent!));
+    const f = () => {
+      setStuck(main.scrollTop > 60);
+      setAt(all.filter((e) => e.getBoundingClientRect().top < main.getBoundingClientRect().top + 130).pop()?.textContent || all[0]?.textContent || '');
+    };
+    f();
+    main.addEventListener('scroll', f, { passive: true });
+    return () => main.removeEventListener('scroll', f);
+  }, []);
+  useEffect(() => { const on = box.current?.querySelector<HTMLElement>('.on'); if (on) on.parentElement!.scrollTo({ left: on.offsetLeft - 60, behavior: 'smooth' }); }, [at]);
+  return (
+    <div className={`set-nav ${stuck ? 'stuck' : ''}`} ref={box}>
+      <div className="chips">{names.map((n) => <button key={n} className={`chip ${n === at ? 'on' : ''}`} onClick={() => [...document.querySelectorAll('.set-group')].find((e) => e.textContent === n)?.scrollIntoView({ behavior: 'smooth' })}>{n}</button>)}</div>
+    </div>
+  );
+}
+
 export default function Settings() {
   const s = useSettings();
   const nav = useNavigate();
@@ -57,15 +83,19 @@ export default function Settings() {
     <div className="page" style={{ maxWidth: 860 }}>
       <div className="h1">Pengaturan</div>
 
-      <div className="set-group">Tampilan</div>
-      <Row title="Warna aksen">
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          {ACCENTS.map((a, i) => <button key={a.name} title={a.name} aria-label={a.name} className={`swatch ${s.accent === i ? 'on' : ''}`} style={{ background: `linear-gradient(135deg,${a.a},${a.b})` }} onClick={() => s.set({ accent: i })} />)}
-        </div>
+      <GroupNav />
+
+      <div className="set-group">Tema</div>
+      <ThemeCards />
+      <ThemeOptions />
+
+      <div className="set-group">Layar pemutar</div>
+      <Row title="Latar momen dari klip" sub="Kalau lagunya punya video, bagian yang paling sering diputar ulang penontonnya bergerak di belakang layar pemutar. Lagu tanpa video memakai sampulnya. Mati sendiri saat hemat data atau sinyal lambat."><Switch label="Latar momen dari klip" on={s.momentBg} onChange={(v) => s.set({ momentBg: v })} /></Row>
+      <Row title="Warna mengikuti sampul" sub="Latar layar pemutar memakai sampul lagu yang diputar"><Switch label="Warna mengikuti sampul" on={s.dynamicColor} onChange={(v) => s.set({ dynamicColor: v })} /></Row>
+      <Row title="Cuplikan lirik di layar pemutar" sub="Baris yang sedang dinyanyikan tampil di bawah tombol pemutar; ketuk atau gulir untuk lirik penuh dan info lagu"><Switch label="Kartu lirik" on={s.showLyricsCard} onChange={(v) => s.set({ showLyricsCard: v })} /></Row>
+      <Row title="Animasi & efek kaca" sub={s.effects === 'lite' ? 'Ringan: tanpa buram dan tanpa gerakan latar' : s.effects === 'full' ? 'Penuh: semua efek menyala' : 'Otomatis: penuh, dan ringan di TV atau HP yang lemah'}>
+        <Choice value={s.effects} onChange={(v) => s.set({ effects: v })} items={[['auto', 'Otomatis'], ['full', 'Penuh'], ['lite', 'Ringan']]} />
       </Row>
-      <Row title="Mode AMOLED (hitam pekat)" sub="Lebih hemat baterai di layar OLED"><Switch label="AMOLED" on={s.amoled} onChange={(v) => s.set({ amoled: v })} /></Row>
-      <Row title="Warna mengikuti sampul" sub="Latar layar pemutar memakai warna sampul lagu yang diputar"><Switch label="Warna mengikuti sampul" on={s.dynamicColor} onChange={(v) => s.set({ dynamicColor: v })} /></Row>
-      <Row title="Kartu lirik di layar pemutar" sub="Beberapa baris lirik yang sedang dinyanyikan tampil di bawah tombol pemutar; ketuk untuk membuka lirik penuh"><Switch label="Kartu lirik" on={s.showLyricsCard} onChange={(v) => s.set({ showLyricsCard: v })} /></Row>
       <Row title="Navigasi (TV & remote)" sub={navSub(s.navMode)}>
         <Choice value={s.navMode} onChange={(v) => s.set({ navMode: v })} items={[['auto', 'Otomatis'], ['pointer', 'Kursor'], ['dpad', 'Remote TV']]} />
       </Row>
@@ -81,7 +111,7 @@ export default function Settings() {
       <Row title="Timer tidur" sub={sleepEnd ? 'Musik berhenti di akhir lagu ini' : sleepAt ? `Musik berhenti sekitar ${new Date(sleepAt).toLocaleTimeString('id', { hour: '2-digit', minute: '2-digit' })}` : 'Musik berhenti sendiri sesudah waktu yang dipilih'}>
         <Picker title="Timer tidur" value={sleepEnd ? 'end' : sleepAt ? 'on' : ''} onChange={(v) => { if (v !== 'on') setSleep(v === '' ? null : v === 'end' ? 'end' : Number(v)); }} items={[['', 'Mati'], ...(sleepAt ? [['on', 'Berjalan'] as [string, string]] : []), ...[15, 30, 45, 60, 90].map((m): [string, string] => [String(m), `${m} menit`]), ['end', 'Akhir lagu ini']]} />
       </Row>
-      <Row title="100% tanpa iklan" sub="Lagu & video diambil langsung sebagai file mentah lewat server Freease — tidak memakai player YouTube, jadi iklan YouTube tidak pernah tayang. Sponsor yang direkam di dalam video dilewati otomatis (SponsorBlock)." />
+      <Row title="Tanpa iklan" sub="Lagu & video diambil langsung sebagai file mentah lewat server Freease, jadi iklan YouTube tidak ikut. Kecuali kamu memilih pemutar resmi YouTube saat servernya ditolak. Sponsor yang direkam di dalam video dilewati otomatis (SponsorBlock)." />
       <Row title="Putar sebagai" sub={s.videoMode ? 'Video (MP4): video klip tanpa iklan bersama audionya — lebih boros kuota' : 'Hanya audio (MP3): hemat kuota; foto/klip tetap tampil di layar pemutar'}>
         <Choice value={s.videoMode ? 'video' : 'audio'} onChange={(v) => s.set({ videoMode: v === 'video' })} items={[['audio', 'Audio (MP3)'], ['video', 'Video (MP4)']]} />
       </Row>
@@ -93,8 +123,11 @@ export default function Settings() {
       </Row>
 
       <Row title="Hemat data di jaringan seluler" sub={hasNetInfo ? 'Selama memakai kuota seluler, lagu diputar dengan mutu hemat; di Wi-Fi kembali ke pilihan di atas' : 'Browser ini tidak memberi tahu jenis jaringannya, jadi pilihan ini tidak berpengaruh di sini (jalan di Chrome Android)'}><Switch label="Hemat data di jaringan seluler" on={s.saverOnCellular} onChange={(v) => s.set({ saverOnCellular: v })} /></Row>
-      <Row title="Sumber pencarian" sub={s.searchSource === 'music' ? 'YouTube Music: lagu, artis, dan album' : 'YouTube: semua video dan kanal'}>
-        <Choice value={s.searchSource} onChange={(v) => s.set({ searchSource: v })} items={[['music', 'Musik'], ['youtube', 'YouTube']]} />
+      <Row title="Kalau YouTube menolak server" sub={s.ytPlayer === 'on' ? 'Lagu diputar lewat pemutar resmi YouTube memakai koneksimu sendiri: videonya harus terlihat, kadang ada iklan' : s.ytPlayer === 'off' ? 'Lagunya dilewati, dicarikan yang bisa diputar tanpa iklan' : 'Ditanya dulu sebelum memakai pemutar resmi YouTube (kadang ada iklan)'}>
+        <Choice value={s.ytPlayer} onChange={(v) => s.set({ ytPlayer: v })} items={[['ask', 'Tanya'], ['on', 'Pakai YouTube'], ['off', 'Lewati']]} />
+      </Row>
+      <Row title="Sumber pencarian" sub={s.searchSource === 'music' ? 'YouTube Music: lagu, artis, dan album' : s.searchSource === 'audius' ? 'Audius: lagu yang diunggah musisinya' : 'YouTube: semua video dan kanal'}>
+        <Choice value={s.searchSource} onChange={(v) => s.set({ searchSource: v })} items={[['music', 'Musik'], ['youtube', 'YouTube'], ['audius', 'Audius']]} />
       </Row>
 
       <BoredList />
@@ -111,7 +144,7 @@ export default function Settings() {
       <Row title="Equalizer" sub={s.eqEnabled ? `Preset: ${preset ?? 'Kustom'}` : 'Mati'}><Switch label="Equalizer" on={s.eqEnabled} onChange={(v) => s.set({ eqEnabled: v })} /></Row>
       {s.eqEnabled && (
         <div className="card-box" style={{ marginTop: 10 }}>
-          <div className="chips" style={{ flexWrap: 'wrap' }}>
+          <div className="chips wrap">
             {Object.keys(EQ_PRESETS).map((k) => <button key={k} className={`chip ${preset === k ? 'on' : ''}`} onClick={() => s.set({ eqBands: EQ_PRESETS[k] })}>{k}</button>)}
           </div>
           <div className="eq">
@@ -146,11 +179,15 @@ export default function Settings() {
       <Row title="Terjemahan lirik (Indonesia)" sub="Terjemahan tampil di bawah tiap baris lirik; disimpan di browser supaya tidak diterjemahkan ulang"><Switch label="Terjemahan lirik" on={s.lyricsTranslate} onChange={(v) => s.set({ lyricsTranslate: v })} /></Row>
       <Row title="Cara baca latin" sub="Lirik Korea dan Jepang diberi cara baca huruf latin di bawahnya (baris berhuruf kanji dilewati)"><Switch label="Cara baca latin" on={s.romanizeLyrics} onChange={(v) => s.set({ romanizeLyrics: v })} /></Row>
       <Row title="Lirik di notifikasi & layar kunci" sub="Baris yang sedang dinyanyikan tampil di notifikasi musik HP dan layar kunci, menggantikan nama artis"><Switch label="Lirik di notifikasi" on={s.lyricsInNotification} onChange={(v) => s.set({ lyricsInNotification: v })} /></Row>
+      <Row title="Lirik melayang" sub="Gelembung lirik di atas semua halaman Freease, seperti di aplikasi Android. Geser ke mana saja, ketuk untuk membuka pemutar"><Switch label="Lirik melayang" on={s.bubble} onChange={(v) => s.set({ bubble: v })} /></Row>
+
+      <div className="set-group">Jendela mini</div>
       <Row
-        title={floating ? 'Tutup lirik melayang' : 'Buka lirik melayang'}
-        sub={floatingSupported() ? 'Jendela kecil berisi lirik yang tetap tampil di atas aplikasi lain dan layar beranda. Tidak butuh izin khusus.' : 'Browser ini belum mendukung jendela melayang (pakai Chrome atau Edge terbaru)'}
-        onClick={() => void toggleFloatingLyrics()}
+        title={floating ? 'Tutup jendela mini' : 'Buka jendela mini'}
+        sub={floatingSupported() ? 'Sampul, judul, dan lirik dalam jendela kecil yang tetap tampil saat browser ditinggal atau aplikasi lain dibuka' : 'Browser ini belum mendukung jendela mini (pakai Chrome atau Edge terbaru)'}
+        onClick={() => void toggleMiniWindow()}
       />
+      {floatingSupported() && <Row title="Buka sendiri saat Freease ditinggal" sub="Muncul begitu kamu pindah aplikasi selagi lagu berjalan. Sebagian browser menahannya kalau layarnya tidak baru saja disentuh"><Switch label="Jendela mini otomatis" on={s.autoMini} onChange={(v) => s.set({ autoMini: v })} /></Row>}
 
       <div className="set-group">Freease Smart</div>
       <Row title="Suara jawaban" sub={voice === 'dev' ? 'Suara Dev (Olsyren)' : voice === 'tts' ? 'Suara browser' : 'Tanpa suara'}>

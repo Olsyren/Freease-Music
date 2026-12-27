@@ -1,52 +1,59 @@
 // Beranda Freease Stream: sorotan, lanjutkan menonton/membaca, episode terbaru, dan rak anime & komik.
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CalendarDays, Info, Play, Search, Settings as Gear, Star, X } from 'lucide-react';
+import { CalendarDays, Clapperboard, Info, Play, Radio, Settings as Gear, Star, Swords, X } from 'lucide-react';
+import { ThemeButton } from '../../components/ThemePicker';
 import { fs, routes, ago, type Anime } from '../api';
 import { forget, recent, useStore } from '../store';
 import { Switcher } from '../Switcher';
 import { EpisodeCard, Failed, Img, PosterCard, Shelf, ShelfSkeleton, useLoad, useTitle } from '../ui';
 
-function greeting() {
-  const h = new Date().getHours();
-  return h < 4 ? 'Begadang nonton?' : h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 19 ? 'Selamat sore' : 'Selamat malam';
-}
-
-function Hero({ items }: { items: Anime[] }) {
+/** Sorotan: poster berderet, yang sedang disorot melebar. Ketuk poster lain untuk menyorotnya. */
+export function Spotlight({ items, action }: { items: Anime[]; action?: (a: Anime) => { to: string; label: string } }) {
   const [i, setI] = useState(0);
+  const [hold, setHold] = useState(false);
   const nav = useNavigate();
+  const list = items.slice(0, 8);
   useEffect(() => {
-    if (items.length < 2) return;
-    const t = setInterval(() => setI((x) => (x + 1) % items.length), 7000);
+    if (list.length < 2 || hold || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = setInterval(() => setI((x) => (x + 1) % Math.min(list.length, innerWidth < 900 ? 5 : 8)), 7000);
     return () => clearInterval(t);
-  }, [items.length, i]);
-  const a = items[i];
+  }, [list.length, i, hold]);
+  const a = list[i];
   if (!a) return null;
+  const go = action?.(a) ?? { to: `${routes.anime(a.id)}?play=1`, label: 'Tonton' };
   return (
-    <div className="fhero">
+    <div className="fhero" onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
       <div className="bg" style={{ backgroundImage: a.cover ? `url("${a.banner || a.cover}")` : undefined }} />
-      <div className="in" key={a.id}>
-        <div className="poster"><Img src={a.cover} /></div>
-        <div className="txt">
-          <div className="kicker">Sorotan</div>
-          <h1>{a.title}</h1>
-          <div className="meta-row">
-            {a.type && <span className="pill">{a.type}</span>}
-            {a.status && <span className={`pill ${a.status === 'Ongoing' ? 'grad' : ''}`}>{a.status}</span>}
-            {a.rating && <span className="pill"><Star size={12} fill="currentColor" />{a.rating}</span>}
-            {a.year && <span className="dot">{a.year}</span>}
-          </div>
-          {a.synopsis && <p className="syn">{a.synopsis}</p>}
-          <div className="actions" style={{ marginBottom: 0 }}>
-            <button className="btn primary" onClick={() => nav(routes.anime(a.id) + '?play=1')}><Play size={18} fill="currentColor" />Tonton</button>
-            <button className="btn" onClick={() => nav(routes.anime(a.id))}><Info size={18} />Detail</button>
-          </div>
+      <div className="fh-strip">
+        {list.map((x, j) => (
+          <button key={x.id} className={j === i ? 'on' : ''} aria-label={j === i ? `Buka ${x.title}` : `Sorot ${x.title}`} aria-current={j === i || undefined} onClick={() => (j === i ? nav(routes.anime(x.id)) : setI(j))}><Img src={x.cover} /></button>
+        ))}
+      </div>
+      <div className="txt" key={a.id}>
+        <h1>{a.title}</h1>
+        <div className="meta-row">
+          {a.type && <span className="tag">{a.type}</span>}
+          {a.status && <span className={`tag ${a.status === 'Ongoing' ? 'hot' : ''}`}>{a.status === 'Ongoing' ? 'Sedang tayang' : a.status}</span>}
+          {a.rating && <span className="tag"><Star size={12} fill="currentColor" />{a.rating}</span>}
+          {a.year && <span>{a.year}</span>}
+        </div>
+        {a.synopsis && <p className="syn">{a.synopsis}</p>}
+        <div className="actions">
+          <button className="btn primary" onClick={() => nav(go.to)}><Play size={18} fill="currentColor" />{go.label}</button>
+          <button className="btn" onClick={() => nav(routes.anime(a.id))}><Info size={18} />Detail</button>
         </div>
       </div>
-      <div className="dots">{items.map((x, j) => <button key={x.id} className={j === i ? 'on' : ''} aria-label={`Sorotan ${j + 1}`} onClick={() => setI(j)} />)}</div>
     </div>
   );
 }
+
+const SHORTCUTS = [
+  { to: '/stream/donghua', label: 'Donghua', icon: Swords },
+  { to: '/stream/jadwal', label: 'Jadwal', icon: CalendarDays },
+  { to: '/stream/anime?status=ongoing', label: 'Tayang', icon: Radio },
+  { to: '/stream/anime?type=movie', label: 'Film', icon: Clapperboard },
+];
 
 function Continue() {
   const items = useStore(() => recent(undefined, 16), []);
@@ -79,17 +86,20 @@ export default function StreamHome() {
   const m = manga.data;
   return (
     <div className="page">
-      <Switcher active="stream" top />
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div className="h1">{greeting()}</div>
-        <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-          <button className="icon-btn" aria-label="Cari" onClick={() => nav('/stream/cari')}><Search size={22} /></button>
-          <button className="icon-btn" aria-label="Jadwal rilis" onClick={() => nav('/stream/jadwal')}><CalendarDays size={22} /></button>
-          <button className="icon-btn" aria-label="Pengaturan" onClick={() => nav('/settings')}><Gear size={22} /></button>
+      <div className="home-top" data-tv-last>
+        <Switcher active="stream" top />
+        <div className="h1 desk">Stream</div>
+        <div className="tools">
+          <ThemeButton />
+          <button className="icon-btn" aria-label="Pengaturan" onClick={() => nav('/settings')}><Gear size={21} /></button>
         </div>
       </div>
 
-      {anime.error && !h ? <Failed error={anime.error} retry={anime.retry} /> : h ? <Hero items={h.featured.length ? h.featured : h.trending.length ? h.trending.slice(0, 6) : (h.op?.popular ?? []).slice(0, 6)} /> : <div className="skeleton" style={{ height: 320, borderRadius: 20 }} />}
+      {anime.error && !h ? <Failed error={anime.error} retry={anime.retry} /> : h ? <Spotlight items={h.featured.length ? h.featured : h.trending.length ? h.trending : h.op?.popular ?? []} /> : <div className="skeleton" style={{ height: 'min(calc(58 * var(--vh)), 470px)', borderRadius: 'var(--r-l)' }} />}
+
+      <nav className="shortcuts" aria-label="Pintasan">
+        {SHORTCUTS.map((x) => <Link key={x.to} to={x.to} className="shortcut"><x.icon size={21} /><span className="ellipsis">{x.label}</span></Link>)}
+      </nav>
 
       <Continue />
 
@@ -142,9 +152,8 @@ export default function StreamHome() {
       )}
       {m && m.english.length > 0 && <Shelf title="Manga bahasa Inggris" more="/stream/komik?src=kk">{m.english.map((x) => <PosterCard key={x.id} kind="manga" to={routes.manga(x.id)} image={x.cover} title={x.title} sub={x.source} />)}</Shelf>}
 
-      <p className="sub" style={{ marginTop: 36, textAlign: 'center' }}>
-        Konten diambil dari sumber publik pihak ketiga. Freease tidak menyimpan video atau gambar.{' '}
-        <Link to="/music" className="more" style={{ color: 'var(--a)', fontWeight: 700 }}>Pindah ke Freease Musik</Link>
+      <p className="fine">
+        Konten diambil dari sumber publik pihak ketiga. Freease tidak menyimpan video atau gambar. <Link to="/music">Pindah ke Freease Musik</Link>
       </p>
     </div>
   );

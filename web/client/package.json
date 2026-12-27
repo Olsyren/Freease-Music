@@ -1,7 +1,7 @@
 {
   "name": "freease-web",
   "private": true,
-  "version": "2.2.2",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,12 @@
     "e2e": "node e2e/pemutar.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/mona-sans": "^6.0.0",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.0",
+    "@fontsource-variable/red-hat-display": "^6.0.0",
+    "@fontsource-variable/unbounded": "^6.0.0",
+    "@fontsource/caprasimo": "^6.0.0",
+    "@fontsource/marcellus": "^6.0.0",
     "hls.js": "1.5.20",
     "idb": "^8.0.4",
     "lucide-react": "^0.460.0",

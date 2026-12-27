@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Captions, ChevronDown, ChevronUp, Clapperboard, Headphones, Heart, Languages, ListPlus, Maximize, Settings2, Share2, SkipBack, SkipForward, ThumbsDown,
 } from 'lucide-react';
+import { RichText, ymd } from './About';
+import { AddQueueButton } from './AddQueue';
 import { markBored } from './Menus';
 import { api, fmtTime, type VideoInfo } from '../lib/api';
 import * as db from '../lib/db';
@@ -12,14 +14,12 @@ import type { Song } from '../lib/types';
 import { next, playNext, prev, seek, skipTo, usePlayer, videoHost } from '../player/player';
 import { useSubtitles } from '../player/subtitles';
 import { enterFullscreen, setVideoMode, useVideo } from '../player/video';
-import { FloatingLyricsButton, MoreSheet, RepeatButton, ShuffleButton, useLiked } from './Shell';
+import { MiniWindowButton, MoreSheet, RepeatButton, ShuffleButton, useLiked } from './Shell';
 import { PlayPause, Seekbar, Sheet } from './ui';
 import { useUi } from './uiState';
 import { VideoSlot } from './VideoSlot';
 
 const num = new Intl.NumberFormat('id', { notation: 'compact', maximumFractionDigits: 1 });
-const ymd = (s: string | null) => (s && /^\d{8}$/.test(s) ? new Date(`${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6)}`).toLocaleDateString('id', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
-
 /** Bab dari yt-dlp, atau dari baris "0:00 Judul" di deskripsi. */
 function chaptersOf(info: VideoInfo | null): { start: number; title: string }[] {
   if (!info) return [];
@@ -32,23 +32,6 @@ function chaptersOf(info: VideoInfo | null): { start: number; title: string }[] 
     out.push({ start, title: m[2].trim() });
   }
   return out.length >= 3 && out[0].start === 0 ? out : [];
-}
-
-/** Teks deskripsi: link & stempel waktu (0:00) bisa diketuk. */
-function RichText({ text }: { text: string }) {
-  const parts = text.split(/(https?:\/\/\S+|\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b)/g);
-  return (
-    <>
-      {parts.map((p, i) => {
-        if (/^https?:\/\//.test(p)) return <a key={i} href={p} target="_blank" rel="noreferrer noopener">{p}</a>;
-        if (/^(?:\d{1,2}:)?\d{1,2}:\d{2}$/.test(p)) {
-          const t = p.split(':').map(Number).reduce((a, b) => a * 60 + b, 0);
-          return <button key={i} className="ts" onClick={() => seek(t)}>{p}</button>;
-        }
-        return <span key={i}>{p}</span>;
-      })}
-    </>
-  );
 }
 
 /**
@@ -120,7 +103,7 @@ export function WatchView({ close }: { close: () => void }) {
               <button className="pill" onClick={() => openMenu(song)}><ListPlus size={17} />Simpan</button>
               <button className={`pill ${!videoMode ? 'on' : ''}`} onClick={() => setVideoMode(!videoMode)}>{videoMode ? <Headphones size={17} /> : <Clapperboard size={17} />}{videoMode ? 'Hanya audio' : 'Tampilkan video'}</button>
               <button className="pill" onClick={() => void share()}><Share2 size={17} />Bagikan</button>
-              <FloatingLyricsButton />
+              <MiniWindowButton />
             </div>
             {subLang && (sub.loading || sub.error) && <div className="sub watch-note">{sub.loading ? 'Memuat subtitle…' : `Subtitle: ${sub.error}`}</div>}
             <Seekbar pos={pos} duration={duration} onSeek={seek} />
@@ -144,8 +127,13 @@ export function WatchView({ close }: { close: () => void }) {
               : (related.data ?? []).length === 0 ? <div className="sub" style={{ padding: '8px 0' }}>Belum ada video terkait.</div>
                 : (related.data ?? []).map((s) => <UpNextRow key={s.id} song={s} onClick={() => playRelated(s)} />)
           ) : (
-            upNext.length === 0 ? <div className="sub" style={{ padding: '8px 0' }}>Antrean kosong — video terkait akan diputar otomatis.</div>
-              : upNext.map((s, j) => <UpNextRow key={`${s.id}-${j}`} song={s} onClick={() => skipTo(index + 1 + j)} />)
+            <>
+              <div className="q-head">
+                <div className="sub">{upNext.length ? 'Berikutnya' : 'Antrean kosong — video terkait akan diputar otomatis.'}</div>
+                <AddQueueButton />
+              </div>
+              {upNext.map((s, j) => <UpNextRow key={`${s.id}-${j}`} song={s} onClick={() => skipTo(index + 1 + j)} />)}
+            </>
           )}
         </aside>
       </div>

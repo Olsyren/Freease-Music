@@ -1,0 +1,205 @@
+/* Tema. Tiap tema mengisi token yang sama (warna, bahan, bentuk, huruf); komponen cuma memakai tokennya.
+   Selektornya [data-theme], bukan :root, supaya pratinjau kecil di Pengaturan memakai aturan yang sama. */
+[data-theme] {
+  --a: var(--ca);
+  --accent-soft: color-mix(in srgb, var(--a) 18%, transparent);
+  --danger: #ff6b7d;
+  --ok: #55d69e;
+  --font-d: 'Mona Sans Variable', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --d-weight: 700; --d-width: 112%; --d-track: -.022em; --d-scale: 1;
+  --r-xs: 8px; --r-s: 12px; --r-m: 18px; --r-l: 26px; --r-cover: 14px; --pill: 999px;
+  --blur: blur(26px) saturate(1.45);
+  --edge: inset 0 1px 0 rgba(255,255,255,.12);
+  --shadow: 0 22px 60px -18px rgba(0,0,0,.6);
+  --shadow-s: 0 10px 26px -10px rgba(0,0,0,.5);
+  --play-bg: var(--text); --play-fg: var(--bg);
+  --scrim: rgba(3,8,14,.62);
+  --bar-h: 4px;
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------- Kaca */
+[data-theme='kaca'] {
+  --ca: #9bd8ff; --on-a: #04253b;
+  --tint: #5f9ac6; --bg: #07131f; --solid: #0f2233; --elevated: rgba(13,31,47,.66);
+  --card: rgba(186,223,255,.08); --card-hover: rgba(186,223,255,.15);
+  --line: rgba(196,228,255,.13); --line-2: rgba(210,236,255,.28);
+  --fill: rgba(200,230,255,.2);
+  --text: #f2f9fe; --muted: #a8c0d3; --dim: #8099ad;
+}
+
+/* ---------------------------------------------------------------- Langit */
+[data-theme='langit'] {
+  --font-d: 'Red Hat Display Variable', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --d-weight: 800; --d-width: 100%; --d-track: -.03em; --d-scale: 1.04;
+  --r-xs: 12px; --r-s: 18px; --r-m: 26px; --r-l: 34px; --r-cover: 22px;
+  --blur: blur(22px) saturate(1.3);
+}
+[data-theme='langit'][data-mood='siang'] {
+  --ca: #0a63b8; --on-a: #ffffff;
+  --bg: #cfe8fb; --solid: #f6fbff; --elevated: rgba(250,253,255,.78);
+  --card: rgba(255,255,255,.56); --card-hover: rgba(255,255,255,.86);
+  --line: rgba(20,70,120,.14); --line-2: rgba(20,70,120,.3);
+  --fill: rgba(16,60,104,.2);
+  --text: #0e2a44; --muted: #3e5d79; --dim: #5a768f;
+  --scrim: rgba(24,62,98,.42);
+}
+[data-theme='langit'][data-mood='pagi'] {
+  --ca: #b0451c; --on-a: #ffffff;
+  --bg: #fbe6d6; --solid: #fffaf5; --elevated: rgba(255,250,245,.8);
+  --card: rgba(255,255,255,.58); --card-hover: rgba(255,255,255,.88);
+  --line: rgba(120,60,30,.14); --line-2: rgba(120,60,30,.3);
+  --fill: rgba(98,48,24,.18);
+  --text: #3a2220; --muted: #75544b; --dim: #8b6a5f;
+  --scrim: rgba(80,40,30,.42);
+}
+[data-theme='langit'][data-mood='sore'] {
+  --ca: #ffc27a; --on-a: #40200a;
+  --bg: #1d2340; --solid: #2b2c4c; --elevated: rgba(34,34,62,.7);
+  --card: rgba(255,226,200,.11); --card-hover: rgba(255,226,200,.2);
+  --line: rgba(255,224,196,.16); --line-2: rgba(255,224,196,.34);
+  --fill: rgba(255,226,200,.24);
+  --text: #fff6ee; --muted: #dcc6c4; --dim: #b39fa8;
+}
+[data-theme='langit'][data-mood='malam'] {
+  --ca: #ffdc8f; --on-a: #35260a;
+  --bg: #071026; --solid: #12203f; --elevated: rgba(16,29,58,.72);
+  --card: rgba(170,196,255,.09); --card-hover: rgba(170,196,255,.17);
+  --line: rgba(180,204,255,.14); --line-2: rgba(190,212,255,.3);
+  --fill: rgba(180,204,255,.22);
+  --text: #f1f5ff; --muted: #abb9d8; --dim: #8291b4;
+}
+
+/* ---------------------------------------------------------------- Galaksi */
+[data-theme='galaksi'] {
+  --ca: #ffb974; --on-a: #351a04;
+  --tint: #6d86ad; --bg: #04060d; --solid: #0d1424; --elevated: rgba(9,15,30,.74);
+  --card: rgba(138,176,230,.085); --card-hover: rgba(138,176,230,.17);
+  --line: rgba(146,184,236,.15); --line-2: rgba(156,194,244,.34);
+  --fill: rgba(150,186,238,.22);
+  --text: #eef3fc; --muted: #a2b1cd; --dim: #7c8bab;
+  --font-d: 'Unbounded Variable', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --d-weight: 560; --d-width: 100%; --d-track: -.035em; --d-scale: .84;
+  --r-xs: 10px; --r-s: 14px; --r-m: 20px; --r-l: 28px; --r-cover: 18px;
+}
+
+/* ---------------------------------------------------------------- Nusantara */
+[data-theme='nusantara'] {
+  --ca: #e6b655; --on-a: #2a1704;
+  --tint: #a87438; --bg: #180e08; --solid: #28190f; --elevated: #26170d;
+  --card: rgba(243,208,148,.075); --card-hover: rgba(243,208,148,.15);
+  --line: rgba(230,182,85,.24); --line-2: rgba(230,182,85,.5);
+  --fill: rgba(243,214,160,.22);
+  --text: #f8ecd6; --muted: #cfb592; --dim: #a58a68;
+  --font-d: 'Marcellus', Georgia, serif;
+  --d-weight: 400; --d-width: 100%; --d-track: .002em; --d-scale: 1.08;
+  --r-xs: 3px; --r-s: 4px; --r-m: 6px; --r-l: 8px; --r-cover: 3px; --pill: 6px;
+  --blur: none; --edge: inset 0 0 0 1px rgba(230,182,85,.1);
+  --bar-h: 3px;
+}
+
+/* ---------------------------------------------------------------- Piringan */
+[data-theme='piringan'] {
+  --ca: #b43b16; --on-a: #fff6e6;
+  --bg: #f0e5cf; --solid: #fbf4e4; --elevated: #fcf6e8;
+  --card: #faf2df; --card-hover: #fffaee;
+  --line: rgba(58,36,22,.15); --line-2: rgba(58,36,22,.36);
+  --fill: rgba(58,36,22,.18);
+  --text: #2c1d14; --muted: #6a5241; --dim: #846b57;
+  --danger: #b3261e; --ok: #2f6f4f;
+  --font-d: 'Caprasimo', Georgia, serif;
+  --d-weight: 400; --d-width: 100%; --d-track: -.01em; --d-scale: 1.02;
+  --r-xs: 8px; --r-s: 12px; --r-m: 16px; --r-l: 24px; --r-cover: 8px;
+  --blur: none; --edge: inset 0 1px 0 rgba(255,255,255,.7);
+  --shadow: 0 20px 44px -20px rgba(74,44,20,.5); --shadow-s: 0 8px 18px -8px rgba(74,44,20,.42);
+  --play-bg: #2c1d14; --play-fg: #fbf4e4;
+  --scrim: rgba(54,33,18,.5);
+}
+
+/* ---------------------------------------------------------------- Hening */
+[data-theme='hening'] {
+  --ca: #ffffff; --on-a: #000000;
+  --tint: #6b6b6b; --bg: #000; --solid: #0c0c0c; --elevated: #060606;
+  --card: rgba(255,255,255,.055); --card-hover: rgba(255,255,255,.12);
+  --line: rgba(255,255,255,.14); --line-2: rgba(255,255,255,.34);
+  --fill: rgba(255,255,255,.2);
+  --text: #fff; --muted: #a9a9a9; --dim: #828282;
+  --d-weight: 480; --d-width: 88%; --d-track: -.028em; --d-scale: 1.1;
+  --r-xs: 2px; --r-s: 3px; --r-m: 4px; --r-l: 10px; --r-cover: 2px;
+  --blur: none; --edge: 0 0 0 0 transparent; --shadow: none; --shadow-s: none;
+  --bar-h: 2px;
+}
+
+[data-scheme='light'] { --edge: inset 0 1px 0 rgba(255,255,255,.8); color-scheme: light; }
+[data-scheme='light'][data-theme='langit'] { --shadow: 0 22px 50px -22px rgba(30,80,130,.42); --shadow-s: 0 10px 22px -10px rgba(30,80,130,.34); }
+[data-scheme='dark'] { color-scheme: dark; }
+
+/* Di atas video & gambar warnanya selalu putih, apa pun temanya. */
+.on-media {
+  --text: #fff; --muted: rgba(255,255,255,.76); --dim: rgba(255,255,255,.56);
+  --card: rgba(255,255,255,.13); --card-hover: rgba(255,255,255,.22);
+  --line: rgba(255,255,255,.18); --line-2: rgba(255,255,255,.36); --fill: rgba(255,255,255,.28);
+  --play-bg: #fff; --play-fg: #0b0b0d; --edge: inset 0 1px 0 rgba(255,255,255,.14);
+  color: #fff;
+}
+[data-scheme='light'] .on-media { --a: #fff; --on-a: #111; --bg: #14181f; --solid: #1b2029; --elevated: rgba(20,24,31,.86); }
+
+/* Tanpa kaca buram: permukaannya dibuat padat supaya isinya tetap terbaca. */
+html.lite { --blur: none; --elevated: var(--solid); }
+
+/* ---------------------------------------------------------------- latar tiap tema */
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--bg); contain: strict; }
+.scene.inset { position: absolute; z-index: 0; }
+.scene > * { position: absolute; }
+html.still .scene *, html.lite .scene * { animation-play-state: paused !important; }
+
+.sc-cover { left: 50%; top: 50%; width: 34%; height: 34%; margin: -17% 0 0 -17%; translate: 0 0; transform: translate(-50%, -50%) scale(3.6); left: 50%; margin: 0; background-size: cover; background-position: center; background-color: var(--tint, #fff); background-blend-mode: multiply; filter: blur(14px) saturate(1.5); opacity: 0; transition: opacity 1.4s; }
+.sc-cover.show { opacity: .62; }
+.sc-frost { inset: 0; background: linear-gradient(180deg, rgba(7,19,31,.34), rgba(7,19,31,.76) 46%, #07131f 100%); }
+.sc-wind { inset: 0; width: 100%; height: 100%; color: #bfe6ff; opacity: .5; }
+.sc-wind path { fill: none; stroke: currentColor; stroke-width: 1.1; vector-effect: non-scaling-stroke; }
+.sc-wind g { animation: wind 38s ease-in-out infinite alternate; }
+@keyframes wind { from { transform: translateX(-2%); } to { transform: translateX(-9%); } }
+
+.sc-sky { inset: 0; }
+[data-mood='pagi'] .sc-sky { background: linear-gradient(180deg, #a9cbe6 0%, #dfd4d6 32%, #f9d3b8 62%, #fdeadb 100%); }
+[data-mood='siang'] .sc-sky { background: linear-gradient(180deg, #6fb4ec 0%, #a5d2f5 38%, #d8edfc 74%, #f1f9ff 100%); }
+[data-mood='sore'] .sc-sky { background: linear-gradient(180deg, #16203f 0%, #35345c 36%, #7d4b5e 66%, #cf7350 86%, #f0aa66 100%); }
+[data-mood='malam'] .sc-sky { background: linear-gradient(180deg, #040a1b 0%, #0a1836 52%, #17305a 100%); }
+.sc-orb { width: 150px; height: 150px; border-radius: 50%; }
+[data-mood='pagi'] .sc-orb { right: 12%; top: 34%; background: #fff3df; box-shadow: 0 0 90px 50px rgba(255,231,196,.85); }
+[data-mood='siang'] .sc-orb { right: 9%; top: -46px; background: #fffbe9; box-shadow: 0 0 120px 70px rgba(255,250,222,.8); }
+[data-mood='sore'] .sc-orb { left: 62%; bottom: 7%; background: #ffd9a0; box-shadow: 0 0 110px 60px rgba(255,182,110,.6); }
+[data-mood='malam'] .sc-orb { right: 11%; top: 70px; width: 76px; height: 76px; background: transparent; box-shadow: -17px 11px 0 0 #fdf0cd; transform: rotate(-12deg); }
+.sc-cloud { width: 620px; height: 190px; color: #fff; opacity: .85; animation: cloud 120s linear infinite alternate; }
+[data-mood='sore'] .sc-cloud { color: #dd8a72; opacity: .34; }
+[data-mood='malam'] .sc-cloud { color: #44619a; opacity: .22; }
+.sc-cloud:nth-of-type(odd) { animation-direction: alternate-reverse; animation-duration: 160s; }
+@keyframes cloud { from { transform: translateX(-60px); } to { transform: translateX(160px); } }
+
+.sc-stars { inset: 0; width: 100%; height: 100%; }
+.sc-nebula { width: 120vmax; height: 80vmax; border-radius: 50%; filter: blur(34px); animation: drift 90s ease-in-out infinite alternate; }
+.sc-nebula.n1 { right: -52vmax; top: -40vmax; background: radial-gradient(closest-side, rgba(238,146,72,.34), rgba(176,78,44,.2) 46%, transparent 74%); }
+.sc-nebula.n2 { left: -60vmax; bottom: -44vmax; background: radial-gradient(closest-side, rgba(52,142,158,.34), rgba(24,70,106,.22) 50%, transparent 76%); animation-direction: alternate-reverse; }
+@keyframes drift { from { transform: rotate(-14deg) translate(-2%, 0); } to { transform: rotate(-6deg) translate(3%, 2%); } }
+
+.sc-batik { inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' fill='none' stroke='%23e6b655' stroke-width='1.1'%3E%3Cg id='k'%3E%3Cpath d='M48 48C30 42 18 30 12 12c18 6 30 18 36 36Zm0 0c18-6 30-18 36-36-18 6-30 18-36 36Zm0 0c-18 6-30 18-36 36 18-6 30-18 36-36Zm0 0c18 6 30 18 36 36-18-6-30-18-36-36Z'/%3E%3Cpath d='M42 42 24 24M54 42 72 24M42 54 24 72M54 54 72 72' stroke-width='.7'/%3E%3C/g%3E%3Ccircle cx='48' cy='48' r='2.4' fill='%23e6b655' stroke='none'/%3E%3Cpath d='M0-5 5 0 0 5-5 0ZM96-5l5 5-5 5-5-5ZM0 91l5 5-5 5-5-5ZM96 91l5 5-5 5-5-5ZM48-4l4 4-4 4-4-4ZM48 92l4 4-4 4-4-4ZM0 44l4 4-4 4-4-4ZM96 44l4 4-4 4-4-4Z' stroke-width='.8'/%3E%3C/svg%3E") 50% 0 / 96px; opacity: .2; -webkit-mask-image: linear-gradient(200deg, #000, transparent 62%); mask-image: linear-gradient(200deg, #000, transparent 62%); }
+.sc-soga { inset: 0; background: radial-gradient(90% 60% at 80% 0%, rgba(150,84,34,.4), transparent 70%), linear-gradient(180deg, transparent 40%, #180e08); }
+
+.sc-stripes { right: -330px; top: -330px; width: 660px; height: 660px; border-radius: 50%; opacity: .92; transform: scale(.7);
+  background: radial-gradient(circle, transparent 0 168px, #b93d17 169px 200px, #f0e5cf 201px 209px, #e08a2a 210px 241px, #f0e5cf 242px 250px, #edbd57 251px 282px, #f0e5cf 283px 291px, #2f7a74 292px 323px, transparent 324px); }
+.sc-paper { inset: 0; background: linear-gradient(180deg, transparent 30%, rgba(240,229,207,.7) 70%); }
+@media (max-width: 899px) { .sc-stripes { transform: scale(.62); transform-origin: 50% 50%; } }
+/* Judul selebar layar: hiasannya mengalah supaya tulisannya bersih. */
+@media (max-width: 599px) {
+  .sc-stripes { transform: scale(.44); }
+  .scene:not(.tp-view *) > .sc-orb:is([data-mood='malam'] *) { right: 7%; top: 58px; width: 46px; height: 46px; box-shadow: -11px 7px 0 0 #fdf0cd; }
+}
+html:has(.dhead) .scene > .sc-stripes { opacity: .2; }
+
+@media (prefers-reduced-motion: reduce) { .scene * { animation: none !important; } }
+
+/* Bintang di tema Langit cuma tampak saat gelap. */
+.sc-night { inset: 0; opacity: 0; transition: opacity 1.2s; -webkit-mask-image: linear-gradient(#000, transparent 72%); mask-image: linear-gradient(#000, transparent 72%); }
+[data-mood='sore'] .sc-night { opacity: .35; }
+[data-mood='malam'] .sc-night { opacity: 1; }

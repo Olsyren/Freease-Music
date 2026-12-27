@@ -1,8 +1,9 @@
 // Kerangka Freease Stream: sidebar (laptop) dan navigasi bawah (HP) bergaya sama dengan Freease Musik.
 import { useEffect } from 'react';
 import { RowArrows } from '../components/RowArrows';
-import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { BookOpen, CalendarDays, Home, Library, Search, Swords, Tv } from 'lucide-react';
+import { Dock, RailItem, type NavEntry } from '../components/Dock';
 import { Switcher } from './Switcher';
 import { Artwork, PlayPause } from '../components/ui';
 import { Toast } from '../components/Menus';
@@ -23,57 +24,29 @@ import StreamLibrary from './pages/Library';
 import StreamSearch from './pages/Search';
 import './stream.css';
 
-const NAV = [
-  { to: '/stream', label: 'Beranda', icon: Home, end: true },
-  { to: '/stream/anime', label: 'Anime', icon: Tv },
-  { to: '/stream/donghua', label: 'Donghua', icon: Swords },
-  { to: '/stream/komik', label: 'Komik', icon: BookOpen },
-  { to: '/stream/jadwal', label: 'Jadwal', icon: CalendarDays, desktop: true },
-  { to: '/stream/cari', label: 'Cari', icon: Search },
-  { to: '/stream/koleksi', label: 'Koleksi', icon: Library },
-];
+const HOME: NavEntry = { to: '/stream', label: 'Beranda', icon: Home, end: true };
+const ANIME: NavEntry = { to: '/stream/anime', label: 'Anime', icon: Tv };
+const COMIC: NavEntry = { to: '/stream/komik', label: 'Komik', icon: BookOpen };
+const SHELF: NavEntry = { to: '/stream/koleksi', label: 'Koleksi', icon: Library };
+const RAIL: NavEntry[] = [HOME, ANIME, { to: '/stream/donghua', label: 'Donghua', icon: Swords }, COMIC, { to: '/stream/jadwal', label: 'Jadwal', icon: CalendarDays }, SHELF];
 
 function Sidebar() {
   const items = useStore(() => recent(undefined, 8), []);
   return (
     <aside className="sidebar">
-      <Link to="/" className="brand"><img src="/logo.svg" alt="" />Freease <span style={{ background: 'var(--accent-grad)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>Stream</span></Link>
+      <Link to="/" className="brand" title="Halaman depan Freease"><img src="/logo.svg" alt="Freease" /></Link>
       <Switcher active="stream" />
-      {NAV.map((n) => (
-        <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-          <n.icon size={22} />{n.label}
-        </NavLink>
-      ))}
-      <div className="side-label">Terakhir dibuka</div>
+      <RailItem n={{ to: '/stream/cari', label: 'Cari', icon: Search }} go />
+      {RAIL.map((n) => <RailItem key={n.to} n={n} />)}
+      <div className="rail-line" />
       <div className="side-list">
-        {items.length === 0 && <div className="sub" style={{ padding: '4px 12px' }}>Belum ada. Tonton anime atau baca komik dulu.</div>}
         {items.map((p) => (
-          <Link key={p.key} to={p.kind === 'anime' ? `/stream/watch/${encodeURIComponent(p.itemId)}` : `/stream/read/${encodeURIComponent(p.id)}/${encodeURIComponent(p.itemId)}`} className="side-pl">
-            <div className="thumb" style={{ overflow: 'hidden', width: 36, height: 48 }}><div className="pcard" style={{ pointerEvents: 'none' }}><Img src={p.cover} kind={p.kind} /></div></div>
-            <div style={{ minWidth: 0 }}>
-              <div className="ellipsis" style={{ color: 'var(--text)', fontWeight: 600 }}>{p.title}</div>
-              <div className="ellipsis" style={{ fontSize: 12 }}>{p.itemLabel}</div>
-            </div>
+          <Link key={p.key} title={`${p.title}, ${p.itemLabel}`} aria-label={`Lanjutkan ${p.title}, ${p.itemLabel}`} to={p.kind === 'anime' ? `/stream/watch/${encodeURIComponent(p.itemId)}` : `/stream/read/${encodeURIComponent(p.id)}/${encodeURIComponent(p.itemId)}`} className="side-pl">
+            <div className="pcover" style={{ width: '100%', height: '100%' }}><Img src={p.cover} kind={p.kind} /></div>
           </Link>
         ))}
       </div>
-      <Link to="/profile" className="side-author" title="Profil pembuat Freease">
-        <img src="/pp-96.webp" alt="" width={38} height={38} />
-        <div style={{ minWidth: 0 }}><b>Olsyren</b><span>Pembuat Freease</span></div>
-      </Link>
     </aside>
-  );
-}
-
-function BottomNav() {
-  return (
-    <nav className="bottom-nav">
-      {NAV.filter((n) => !n.desktop).map((n) => (
-        <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive ? 'active' : '')}>
-          <n.icon size={24} />{n.label}
-        </NavLink>
-      ))}
-    </nav>
   );
 }
 
@@ -122,7 +95,7 @@ export default function StreamShell() {
           <Route path="*" element={<StreamHome />} />
         </Routes>
       </main>
-      {!immersive && <div className="bottom"><BottomNav /></div>}
+      {!immersive && <div className="bottom"><Dock left={[HOME, ANIME]} right={[COMIC, SHELF]} search="/stream/cari" /></div>}
       <MusicPill />
       <Toast />
       <RowArrows />

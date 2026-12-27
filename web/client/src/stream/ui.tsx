@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, BookOpen, Bookmark, BookmarkCheck, ChevronRight, Film, Layers, Play, RotateCw } from 'lucide-react';
 import { fs, routes } from './api';
+import { Picker } from '../components/ui';
 import { toast } from '../lib/toast';
 import { isFav, setFav, useStore, type Kind } from './store';
 
@@ -44,7 +45,7 @@ export function PosterCard({ to, image, title, sub, kind = 'anime', badge, badge
       <div className="pcover">
         <Img src={image} kind={kind} alt="" />
         {badge && <span className="badge">{badge}</span>}
-        {badgeR && <span className="badge r grad">{badgeR}</span>}
+        {badgeR && <span className="badge r">{badgeR}</span>}
         {progress != null && progress > 0 && <div className="pbar"><i style={{ width: `${Math.min(100, progress * 100)}%` }} /></div>}
         <div className="pplay"><span className="play-btn grad">{kind === 'anime' ? <Play size={20} fill="currentColor" style={{ marginLeft: 2 }} /> : <BookOpen size={20} />}</span></div>
       </div>
@@ -62,9 +63,9 @@ export function EpisodeCard({ to, image, title, ep, badge, progress }: { to: str
         <Img src={image} alt="" />
         {badge && <span className="badge">{badge}</span>}
         <span className="ep">{ep}</span>
-        {progress != null && progress > 0 && <div className="pbar" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, background: 'rgba(255,255,255,.2)', zIndex: 2 }}><i style={{ display: 'block', height: '100%', width: `${Math.min(100, progress * 100)}%`, background: 'var(--accent-grad)' }} /></div>}
+        {progress != null && progress > 0 && <div className="pbar"><i style={{ width: `${Math.min(100, progress * 100)}%` }} /></div>}
       </div>
-      <div className="pt" style={{ fontWeight: 700, fontSize: 13.5, marginTop: 8, lineHeight: 1.3 }}><span className="ellipsis" style={{ display: 'block' }}>{title}</span></div>
+      <div className="pt">{title}</div>
     </div>
   );
 }
@@ -84,7 +85,7 @@ export function Shelf({ title, more, wide, children }: { title: ReactNode; more?
 export function ShelfSkeleton({ wide, n = 8 }: { wide?: boolean; n?: number }) {
   return (
     <div className={`shelf ${wide ? 'wide' : 'posters'}`} aria-hidden>
-      {Array.from({ length: n }, (_, i) => <div key={i}><div className="skeleton" style={{ aspectRatio: wide ? '16/9' : '2/3', borderRadius: 10 }} /><div className="skeleton" style={{ height: 12, marginTop: 10, width: '80%' }} /></div>)}
+      {Array.from({ length: n }, (_, i) => <div key={i}><div className="skeleton" style={{ aspectRatio: wide ? '16/9' : '2/3' , borderRadius: 'var(--r-cover)' }} /><div className="skeleton" style={{ height: 12, marginTop: 10, width: '80%' }} /></div>)}
     </div>
   );
 }
@@ -92,7 +93,7 @@ export function ShelfSkeleton({ wide, n = 8 }: { wide?: boolean; n?: number }) {
 export function GridSkeleton({ n = 18 }: { n?: number }) {
   return (
     <div className="grid-posters" aria-hidden>
-      {Array.from({ length: n }, (_, i) => <div key={i}><div className="skeleton" style={{ aspectRatio: '2/3', borderRadius: 10 }} /><div className="skeleton" style={{ height: 12, marginTop: 10, width: '75%' }} /></div>)}
+      {Array.from({ length: n }, (_, i) => <div key={i}><div className="skeleton" style={{ aspectRatio: '2/3' , borderRadius: 'var(--r-cover)' }} /><div className="skeleton" style={{ height: 12, marginTop: 10, width: '75%' }} /></div>)}
     </div>
   );
 }
@@ -106,6 +107,11 @@ export function Failed({ error, retry }: { error: string; retry?: () => void }) 
       {retry && <button className="btn" onClick={retry}><RotateCw size={16} />Coba lagi</button>}
     </div>
   );
+}
+
+/** Saringan di halaman jelajah; berwarna penuh bila tidak di pilihan bawaannya (`plain` = selalu biasa). */
+export function Sel({ value, items, title, onChange, plain }: { value: string; items: [string, string][]; title: string; onChange: (v: string) => void; plain?: boolean }) {
+  return <Picker title={title} className={`sel ${value && !plain ? 'set' : ''}`} width="auto" value={value} onChange={onChange} items={items} />;
 }
 
 export function Spinner({ label }: { label?: string }) {

@@ -1,11 +1,12 @@
 // Lirik di luar halaman Freease:
-//  - Lirik melayang: jendela Picture-in-Picture yang selalu di atas aplikasi lain (Chrome/Edge di HP & komputer).
-//    Liriknya digambar ke <canvas>, lalu canvas itu diputar sebagai video di jendela PiP.
+//  - Jendela mini: jendela Picture-in-Picture yang tetap tampil di atas aplikasi lain saat browser ditinggal
+//    (Chrome/Edge di HP & komputer). Sampul & liriknya digambar ke <canvas>, lalu canvas itu diputar sebagai video.
 //  - Lirik di notifikasi & layar kunci: baris yang sedang dinyanyikan dikirim lewat Media Session.
 // Keduanya tidak butuh izin khusus dari browser.
 import { create } from 'zustand';
 import { lineAt, loadLyrics, lyricsOffset, parseLrc, type LrcLine } from '../lib/lyrics';
-import { ACCENTS, useSettings } from '../lib/settings';
+import { art } from '../lib/api';
+import { useSettings } from '../lib/settings';
 import { toast } from '../lib/toast';
 import { currentSong, pause, position, resume, setMediaLine, usePlayer } from './player';
 
@@ -63,54 +64,77 @@ usePlayer.subscribe((s, p) => {
 });
 syncTimer();
 
-// ---------------------------------------------------------------- lirik melayang (PiP)
+// ---------------------------------------------------------------- jendela mini (PiP)
 const W = 640, H = 360;
 let canvas: HTMLCanvasElement | null = null;
 let video: HTMLVideoElement | null = null;
+let cover: { src: string; img: HTMLImageElement | null } = { src: '', img: null };
 
 export function floatingSupported(): boolean {
   return typeof document !== 'undefined' && 'pictureInPictureEnabled' in document && document.pictureInPictureEnabled
     && typeof HTMLCanvasElement !== 'undefined' && 'captureStream' in HTMLCanvasElement.prototype;
 }
 
+function setUp() {
+  if (canvas) return;
+  canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.srcObject = canvas.captureStream(10);
+  // Tombol putar/jeda di jendela mini mengendalikan lagu, bukan video gambarnya.
+  video.addEventListener('pause', () => {
+    if (document.pictureInPictureElement !== video) return;
+    if (usePlayer.getState().playing) pause(); else resume();
+    void video!.play();
+  });
+  video.addEventListener('leavepictureinpicture', () => useLiveLyrics.setState({ floating: false }));
+}
+
+async function openMini(): Promise<void> {
+  setUp();
+  useLiveLyrics.setState({ floating: true });
+  draw(lineAt(lines, position() - (songId ? lyricsOffset(songId) : 0)));
+  await video!.play();
+  await video!.requestPictureInPicture();
+}
+
 /** Harus dipanggil dari ketukan pengguna (aturan browser untuk PiP). */
-export async function toggleFloatingLyrics() {
-  if (useLiveLyrics.getState().floating) { await closeFloating(); return; }
+export async function toggleMiniWindow() {
+  if (useLiveLyrics.getState().floating) {
+    useLiveLyrics.setState({ floating: false });
+    if (document.pictureInPictureElement === video) await document.exitPictureInPicture().catch(() => {});
+    return;
+  }
   if (!floatingSupported()) {
-    toast('Browser ini belum mendukung jendela melayang. Coba Chrome, atau nyalakan "Lirik di notifikasi" di Pengaturan.');
+    toast('Browser ini belum mendukung jendela mini. Musiknya tetap jalan di latar belakang, dan liriknya bisa tampil di notifikasi (Pengaturan).');
     return;
   }
   if (!currentSong()) { toast('Putar lagu dulu'); return; }
   try {
-    if (!canvas) {
-      canvas = document.createElement('canvas');
-      canvas.width = W; canvas.height = H;
-      video = document.createElement('video');
-      video.muted = true;
-      video.playsInline = true;
-      video.srcObject = canvas.captureStream(10);
-      // Tombol putar/jeda di jendela melayang mengendalikan lagu, bukan video liriknya.
-      video.addEventListener('pause', () => {
-        if (document.pictureInPictureElement !== video) return;
-        if (usePlayer.getState().playing) pause(); else resume();
-        void video!.play();
-      });
-      video.addEventListener('leavepictureinpicture', () => useLiveLyrics.setState({ floating: false }));
-    }
-    useLiveLyrics.setState({ floating: true });
-    draw(lineAt(lines, position() - (songId ? lyricsOffset(songId) : 0)));
-    await video!.play();
-    await video!.requestPictureInPicture();
+    await openMini();
+    toast('Jendela mini terbuka. Browsernya boleh ditinggal, lagunya tetap di sana');
   } catch (e) {
     useLiveLyrics.setState({ floating: false });
-    toast('Lirik melayang tidak bisa dibuka di browser ini');
+    toast('Jendela mini tidak bisa dibuka di browser ini');
     console.warn(e);
   }
 }
 
-async function closeFloating() {
-  useLiveLyrics.setState({ floating: false });
-  if (document.pictureInPictureElement === video) await document.exitPictureInPicture().catch(() => {});
+/**
+ * Terbuka sendiri saat Freease ditinggal. Browser cuma mengizinkannya di dua keadaan: ia yang memintanya
+ * (tindakan media "enterpictureinpicture"), atau layarnya baru saja disentuh. Selain itu ditolak diam-diam.
+ */
+function autoMini(asked: boolean) {
+  const s = usePlayer.getState();
+  if (!useSettings.getState().autoMini || !s.playing || !floatingSupported() || document.pictureInPictureElement || useLiveLyrics.getState().floating) return;
+  if (!asked && !(navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation?.isActive) return;
+  openMini().catch(() => useLiveLyrics.setState({ floating: false }));
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.hidden) autoMini(false); });
+  try { navigator.mediaSession?.setActionHandler('enterpictureinpicture' as MediaSessionAction, () => autoMini(true)); } catch { /* belum dikenal browser ini */ }
 }
 
 function wrap(g: CanvasRenderingContext2D, text: string, max: number): string[] {
@@ -123,50 +147,85 @@ function wrap(g: CanvasRenderingContext2D, text: string, max: number): string[] 
   if (cur) out.push(cur);
   return out;
 }
+function clip(g: CanvasRenderingContext2D, text: string, max: number): string {
+  if (g.measureText(text).width <= max) return text;
+  let t = text;
+  while (t.length > 1 && g.measureText(`${t}…`).width > max) t = t.slice(0, -1);
+  return `${t.trimEnd()}…`;
+}
 
+/** Sampul untuk jendela mini. Server gambarnya mengizinkan dibaca kanvas (CORS). */
+function coverOf(src: string | undefined): HTMLImageElement | null {
+  if (!src) return null;
+  if (cover.src !== src) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => { if (cover.src === src) cover = { src, img }; };
+    cover = { src, img: null };
+    img.src = src;
+  }
+  return cover.img;
+}
+function fill(g: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
+  const k = Math.max(w / img.width, h / img.height), sw = w / k, sh = h / k;
+  g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
+}
+
+const FONT = '"Plus Jakarta Sans Variable", system-ui, sans-serif';
 function draw(idx: number) {
   if (!canvas) return;
   const g = canvas.getContext('2d')!;
   const s = currentSong();
-  const acc = ACCENTS[useSettings.getState().accent] ?? ACCENTS[0];
-  const bg = g.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#121212');
-  bg.addColorStop(1, acc.a + '55');
-  g.fillStyle = bg;
+  const img = coverOf(s ? art(s) : undefined);
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--a').trim() || '#9bd8ff';
+  g.fillStyle = '#0b0f15';
+  g.fillRect(0, 0, W, H);
+  if (img) {
+    g.save();
+    if ('filter' in g) g.filter = 'blur(26px) saturate(1.4)';
+    fill(g, img, -40, -40, W + 80, H + 80);
+    g.restore();
+  }
+  g.fillStyle = img ? 'rgba(6,9,14,.62)' : 'rgba(0,0,0,0)';
   g.fillRect(0, 0, W, H);
 
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = 'rgba(255,255,255,.55)';
-  g.font = '600 20px system-ui, sans-serif';
-  const head = s ? `${s.title} · ${s.artist}` : 'Freease';
-  g.fillText(head.length > 52 ? head.slice(0, 51) + '…' : head, W / 2, 30);
-
-  let main = '', nextText = '';
-  if (!s) main = 'Freease';
-  else if (!lines.length) main = plain ? 'Lirik ini tidak berwaktu — buka di Freease' : 'Lirik belum tersedia';
-  else if (idx < 0) { main = '• • •'; nextText = textOf(0); }
-  else { main = textOf(idx) || '• • •'; nextText = textOf(idx + 1); }
-
+  // Kepala: sampul kecil, judul, artis.
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  if (img) {
+    g.save();
+    g.beginPath(); if (g.roundRect) g.roundRect(28, 26, 72, 72, 12); else g.rect(28, 26, 72, 72);
+    g.clip();
+    fill(g, img, 28, 26, 72, 72);
+    g.restore();
+  }
+  const tx = img ? 118 : 30;
   g.fillStyle = '#fff';
-  g.font = '800 40px system-ui, sans-serif';
-  const rows = wrap(g, main, W - 60).slice(0, 3);
-  const top = H / 2 - ((rows.length - 1) * 48) / 2 - (nextText ? 20 : 0);
-  rows.forEach((r, i) => g.fillText(r, W / 2, top + i * 48));
-  if (nextText) {
-    g.fillStyle = 'rgba(255,255,255,.5)';
-    g.font = '600 24px system-ui, sans-serif';
-    const n = wrap(g, nextText, W - 80)[0] ?? '';
-    g.fillText(n, W / 2, top + rows.length * 48 + 18);
+  g.font = `700 25px ${FONT}`;
+  g.fillText(clip(g, s?.title || 'Freease', W - tx - 30), tx, 57);
+  g.fillStyle = 'rgba(255,255,255,.72)';
+  g.font = `500 20px ${FONT}`;
+  g.fillText(clip(g, s?.artist || '', W - tx - 30), tx, 87);
+
+  let main = '', after = '';
+  if (s && lines.length) { main = idx < 0 ? '• • •' : textOf(idx) || '• • •'; after = textOf(idx + 1); }
+  else if (s) main = plain ? 'Lirik lagu ini tidak berwaktu' : 'Tanpa lirik';
+  const quiet = !lines.length;
+  g.fillStyle = quiet ? 'rgba(255,255,255,.6)' : '#fff';
+  g.font = `800 ${quiet ? 28 : 40}px ${FONT}`;
+  const rows = wrap(g, main, W - 58).slice(0, 3);
+  const top = 172 + (rows.length === 1 ? 26 : 0);
+  rows.forEach((r, i) => g.fillText(clip(g, r, W - 56), 28, top + i * 48));
+  if (after && rows.length < 3) {
+    g.fillStyle = 'rgba(255,255,255,.6)';
+    g.font = `600 24px ${FONT}`;
+    g.fillText(clip(g, after, W - 56), 28, top + rows.length * 48 + 6);
   }
 
-  // Bilah posisi lagu
   const d = usePlayer.getState().duration;
-  const frac = d > 0 ? Math.min(1, position() / d) : 0;
-  g.fillStyle = 'rgba(255,255,255,.15)';
-  g.fillRect(40, H - 22, W - 80, 4);
-  const pg = g.createLinearGradient(40, 0, W - 40, 0);
-  pg.addColorStop(0, acc.a); pg.addColorStop(1, acc.b);
-  g.fillStyle = pg;
-  g.fillRect(40, H - 22, (W - 80) * frac, 4);
+  g.fillStyle = 'rgba(255,255,255,.22)';
+  g.fillRect(0, H - 6, W, 6);
+  g.fillStyle = accent;
+  g.fillRect(0, H - 6, W * (d > 0 ? Math.min(1, position() / d) : 0), 6);
 }

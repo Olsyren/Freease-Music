@@ -30,19 +30,25 @@ export type Dir = 'left' | 'right' | 'up' | 'down';
 const DIRS: Record<string, Dir> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 const BACK_CODES = new Set([461, 10009, 166]);
 
-const visible = (el: Element) => {
+const placed = (el: Element) => {
   const r = el.getBoundingClientRect();
-  if (r.width < 2 || r.height < 2) return false;
+  return r.width >= 2 && r.height >= 2 && getComputedStyle(el).visibility !== 'hidden';
+};
+const visible = (el: Element) => {
+  if (!placed(el)) return false;
   const st = getComputedStyle(el);
-  return st.visibility !== 'hidden' && st.pointerEvents !== 'none' && Number(st.opacity) > 0.05;
+  return st.pointerEvents !== 'none' && Number(st.opacity) > 0.05;
 };
 
 /** Pemutar video yang kontrolnya tersembunyi memakai tombol remote sendiri dulu (true = sudah dipakai). */
 export const videoKeys: { on: ((k: Dir | 'ok') => boolean) | null } = { on: null };
 
-/** Lapisan paling atas yang terbuka (lembar, layar pemutar, asisten); kalau tidak ada, seluruh halaman. */
+/**
+ * Lapisan paling atas yang terbuka (lembar, layar pemutar, asisten); kalau tidak ada, seluruh halaman. Yang masih
+ * memudar masuk sudah dihitung: di TV yang lambat, menunggunya tampak membuat sorotan tertinggal di belakangnya.
+ */
 function layer(): Element {
-  const open = [...document.querySelectorAll('[role=dialog], .assistant')].filter(visible);
+  const open = [...document.querySelectorAll('[role=dialog], .assistant')].filter(placed);
   return open[open.length - 1] ?? document.fullscreenElement ?? document.body;
 }
 
@@ -147,7 +153,7 @@ function onLockedMove(e: MouseEvent) {
 
 /** Sorotan pertama di lapisan: yang ditandai data-tv-first, lalu isi halaman (bukan menu samping) yang terlihat. */
 function firstIn(root: Element): HTMLElement | null {
-  const all = candidates(root), kept = all.filter((el) => !el.matches('[data-tv-last]'));
+  const all = candidates(root), kept = all.filter((el) => !el.closest('[data-tv-last]'));
   const list = kept.length ? kept : all;
   const marked = list.find((el) => el.matches('[data-tv-first]'));
   if (marked) return marked;

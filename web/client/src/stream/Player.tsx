@@ -347,7 +347,7 @@ export function Player({ ep, pending, episodes, seen, theater, setTheater }: {
 
   return (
     <div
-      ref={box} data-ep={ep.id} data-phase={phase} data-server={src ? `${src.label} ${src.quality}` : ''} className={`vplayer ${hidden ? 'idle' : ''} ${fill ? 'fill' : ''}`} tabIndex={-1}
+      ref={box} data-ep={ep.id} data-phase={phase} data-server={src ? `${src.label} ${src.quality}` : ''} className={`vplayer on-media ${hidden ? 'idle' : ''} ${fill ? 'fill' : ''}`} tabIndex={-1}
       onMouseMove={() => hover() && show()} onClick={onTap} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={onUp} onContextMenu={(e) => hold.current.on && e.preventDefault()}
       onDoubleClick={(e) => { if (hover() && !ignore(e) && !embed) void fullscreen(); }}
     >
@@ -369,7 +369,7 @@ export function Player({ ep, pending, episodes, seen, theater, setTheater }: {
         <>
           <iframe key={src.url} src={src.url} sandbox={SANDBOX} allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="origin" title={`Server ${src.label}`} className="vembed" />
           <div className="vembed-bar" onClick={(e) => e.stopPropagation()}>
-            <span className="pill" title="Pemutar dari situs lain, dikunci sandbox: pop-up, pengalihan & unduhan diblokir">{src.label} · pemutar luar</span>
+            <span className="tag" title="Pemutar dari situs lain, dikunci sandbox: pop-up, pengalihan & unduhan diblokir">{src.label} · pemutar luar</span>
             <button className="btn sm" onClick={() => eng.current?.retry()}><RotateCw size={14} />Coba tanpa iklan</button>
             <button className={`icon-btn sm ${panel ? 'on' : ''}`} aria-label="Ganti server" onClick={() => setPanel(panel ? null : 'server')}><Settings2 size={18} /></button>
           </div>
@@ -397,7 +397,7 @@ export function Player({ ep, pending, episodes, seen, theater, setTheater }: {
         <div className="vtop">
           <button className="icon-btn" aria-label="Kembali" onClick={stop(goBack)}><ChevronLeft size={24} /></button>
           <div className="t ellipsis">{anime?.title} · Episode {ep.number}</div>
-          {phase === 'play' && <button className="pill vq" aria-label="Kualitas gambar" onClick={stop(() => setPanel(panel === 'quality' ? null : 'quality'))}>{want ? qLabel : `Auto · ${qLabel}`}</button>}
+          {phase === 'play' && <button className="tag vq" aria-label="Kualitas gambar" onClick={stop(() => setPanel(panel === 'quality' ? null : 'quality'))}>{want ? qLabel : `Auto · ${qLabel}`}</button>}
         </div>
         {(!waiting || st?.blocked) && phase !== 'offline' && <div className="vmid">
           <button className="icon-btn" aria-label="Mundur 10 detik" onClick={stop(() => seekBy(-10))}><RotateCcw size={24} /></button>
@@ -418,7 +418,7 @@ export function Player({ ep, pending, episodes, seen, theater, setTheater }: {
             <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : vol} onChange={(e) => setVolume(Number(e.target.value))} onClick={(e) => e.stopPropagation()} aria-label="Volume" className="vvol" />
             <span className="time">{fmtClock(v?.currentTime ?? 0)} / {fmtClock(dur)}</span>
             <span className="sp" />
-            {speed !== 1 && <button className="pill vq" onClick={stop(() => setPanel('speed'))}>{speed}×</button>}
+            {speed !== 1 && <button className="tag vq" onClick={stop(() => setPanel('speed'))}>{speed}×</button>}
             {subs.length > 0 && <button className={`icon-btn sm ${subOn ? 'on' : ''}`} aria-label="Subtitle" title="Subtitle (C)" onClick={stop(() => setPanel(panel === 'sub' ? null : 'sub'))}><Captions size={20} /></button>}
             {episodes.length > 1 && <button className={`icon-btn sm ${panel === 'episodes' ? 'on' : ''}`} aria-label="Daftar episode" title="Daftar episode (E)" onClick={stop(() => setPanel(panel === 'episodes' ? null : 'episodes'))}><ListVideo size={20} /></button>}
             <button className={`icon-btn sm ${panel === 'menu' ? 'on' : ''}`} aria-label="Pengaturan pemutar" title="Kualitas, server, kecepatan" onClick={stop(() => setPanel(panel ? null : 'menu'))}><Settings2 size={19} /></button>

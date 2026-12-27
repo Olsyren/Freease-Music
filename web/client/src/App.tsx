@@ -1,13 +1,18 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { api } from './lib/api';
-import { ACCENTS, useSettings } from './lib/settings';
 import { dpadOn, installRemote } from './lib/remote';
 import { toast } from './lib/toast';
 import { next, prev, restoreQueue, seek, position, setVolume, toggle, usePlayer } from './player/player';
 import { AssistantPanel, setVoiceClips, WakeListener } from './assistant/Assistant';
+import { AddQueueSheet } from './components/AddQueue';
 import { AddToPlaylistSheet, SongMenu, Toast } from './components/Menus';
-import { BottomNav, MiniPlayer, NowPlaying, PlayerBar, SidePanel, Sidebar } from './components/Shell';
+import { BottomNav, MiniPlayer, PlayerBar, SidePanel, Sidebar } from './components/Shell';
+import { NowPlaying } from './components/NowPlaying';
+import { LyricBubble } from './components/LyricBubble';
+import { ThemeSheet } from './components/ThemePicker';
+import { Scene } from './theme/Scene';
+import { ThemeRoot } from './theme/themes';
 import { WaitNotice } from './components/WaitNotice';
 import { FullscreenControls } from './components/FullscreenControls';
 import { RowArrows } from './components/RowArrows';
@@ -31,19 +36,6 @@ const StreamShell = lazy(() => import('./stream/StreamShell').then((m) => { sess
   location.reload();
   return new Promise<never>(() => {});
 }));
-
-function Theme() {
-  const accent = useSettings((s) => s.accent);
-  const amoled = useSettings((s) => s.amoled);
-  useEffect(() => {
-    const a = ACCENTS[accent] ?? ACCENTS[0];
-    document.documentElement.style.setProperty('--a', a.a);
-    document.documentElement.style.setProperty('--b', a.b);
-    document.documentElement.classList.toggle('amoled', amoled);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', amoled ? '#000000' : '#0A0A10');
-  }, [accent, amoled]);
-  return null;
-}
 
 /** Judul tab mengikuti lagu yang diputar. */
 function TitleSync() {
@@ -142,6 +134,7 @@ function Shell() {
       <SubtitleOverlay />
       <SongMenu />
       <AddToPlaylistSheet />
+      <AddQueueSheet />
       {ui.assistant && <AssistantPanel />}
       <WakeListener onWake={onWake} />
       <Toast />
@@ -186,7 +179,8 @@ export default function App() {
   useEffect(load, [load]);
   return (
     <BrowserRouter>
-      <Theme />
+      <ThemeRoot />
+      <Scene />
       {phase === 'loading' ? <div className="boot"><img src="/logo.svg" alt="Freease" /><div className="spinner" /></div> : phase === 'login' ? <Login onDone={load} /> : (
         <Routes>
           <Route path="/" element={<Landing />} />
@@ -195,6 +189,8 @@ export default function App() {
         </Routes>
       )}
       <WaitNotice />
+      {phase === 'ready' && <LyricBubble />}
+      <ThemeSheet />
     </BrowserRouter>
   );
 }

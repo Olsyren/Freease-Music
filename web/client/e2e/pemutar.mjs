@@ -26,6 +26,9 @@ writeFileSync(path.join(tmp, 'rusak.mp3'), 'rusak');
 const since = {};
 const downFor = (w) => Date.now() - (since[w] ??= Date.now()) < 5000;
 const asked = {};
+/** YouTube menolak lama: cuma lagu 1 (tolak), atau lagu 1 sampai 8 (tolakbanyak). */
+const denied = (q) => ref(q, 'tolak') && Array.from({ length: ref(q, 'tolakbanyak') ? 8 : 1 }, (_, i) => id(i + 1)).includes(q.params.id);
+const told = {}; // keterangan lagu yang ikut dikirim klien
 const id = (i) => `LaguUji${String(i).padStart(4, '0')}`;
 const song = (i) => ({ id: id(i), title: `Lagu ${i}`, artist: 'Artis', duration: 60 });
 const songs = (n, from = 0) => Array.from({ length: n }, (_, i) => song(from + i));
@@ -34,16 +37,19 @@ const broken = new Set();
 const app = express();
 app.get('/sw.js', (q, r) => r.status(404).end());
 app.get('/api/config', (q, r) => r.json({ needsPassword: false, authed: true, voice: [], version: 'x' }));
-app.get('/api/search', (q, r) => r.json({ songs: songs(6), next: null }));
+const terbuka = (n) => songs(n, 70).map((x) => ({ ...x, id: `audius-uji${x.title.slice(5)}`, title: `Terbuka ${x.title.slice(5)}` }));
+app.get('/api/search', (q, r) => r.json({ songs: String(q.query.type).startsWith('audius') ? terbuka(3) : q.query.type === 'videos' ? songs(4, 50) : songs(6), next: null }));
 app.get('/api/song/:id', (q, r) => r.json(song(0)));
 app.get('/api/related/:id', (q, r) => setTimeout(() => r.json(songs(20, 100)), ref(q, 'lambat') ? 1500 : 0));
 app.get('/api/playable/:id', (q, r) => {
   if (ref(q, 'hilang') && downFor('hilang')) return q.socket.destroy();
   if (ref(q, 'batas') && downFor('batas')) { asked[q.params.id] = 1; return r.json({ ok: false, blocked: true, retryAfter: 3 }); }
+  if (denied(q)) return r.json({ ok: false, blocked: true, retryAfter: ref(q, 'tolakbentar') ? 3 : 600 });
   r.json({ ok: !ref(q, 'rusak'), gone: ref(q, 'rusak') });
 });
 app.get('/api/stream/:id', (q, r) => {
-  const bad = q.params.id === id(1) && (ref(q, 'rusak') || (ref(q, 'putus') && !broken.has(1) && broken.add(1)));
+  if (q.query.t) told[q.params.id] = `${q.query.t}|${q.query.a}|${q.query.d}`;
+  const bad = denied(q) || q.params.id === id(1) && (ref(q, 'rusak') || (ref(q, 'putus') && !broken.has(1) && broken.add(1)));
   if (bad) return r.status(502).end();
   if (ref(q, 'hilang') && downFor('hilang')) return q.socket.destroy();
   if (ref(q, 'batas') && downFor('batas')) { asked[q.params.id] = 1; return r.status(503).end(); }
@@ -94,7 +100,14 @@ app.get('/api/fs/media', (q, r) => {
 });
 app.get('/api/uji/sembuh', (q, r) => { fsDead.add('sembuh'); r.json(1); });
 app.get('/api/uji/video', (q, r) => r.json(asked[`video-${q.query.u}`] ?? 0));
+app.get('/api/uji/keterangan', (q, r) => r.json(told[q.query.id] ?? null));
 app.get('/api/uji/diminta', (q, r) => r.json(Object.keys(asked).filter((k) => !k.startsWith('video-')).length));
+// ---- Tampilan: lagu dengan klip, lirik, dan keterangan (halaman yang alamatnya memuat "momen").
+const only = (f) => (q, r, next) => (ref(q, 'momen') ? f(q, r) : next());
+app.get('/api/moment/:id', only((q, r) => r.json({ video: 'KlipUji0001', start: 6, heat: Array.from({ length: 100 }, (_, i) => (i > 40 && i < 48 ? 90 : 60 - i * 0.4)) })));
+app.get('/api/video/:id', only((q, r) => r.sendFile(path.join(root, 'client/e2e/klip.webm'))));
+app.get('/api/lyrics', only((q, r) => r.json({ synced: Array.from({ length: 20 }, (_, i) => `[00:${String(i * 3).padStart(2, '0')}.00]Baris lirik ${i + 1}`).join('\n'), plain: null, source: 'uji' })));
+app.get('/api/videoinfo/:id', only((q, r) => r.json({ description: 'Keterangan lagu uji', views: 12345, likes: 678, chapters: [], captions: [] })));
 app.use('/api', (q, r) => r.status(404).json({ error: 'tidak ada' }));
 app.use(express.static(dist));
 app.get('*', (q, r) => r.sendFile(path.join(dist, 'index.html')));
@@ -118,12 +131,13 @@ ui:()=>document.querySelector('.player-bar .title')?.textContent,au:()=>'Lagu '+
 q:()=>JSON.parse(localStorage['freease-queue']||'{}'),toast:()=>document.querySelector('.toast')?.textContent||'',on:()=>!T.m().paused,
 until:async f=>{for(let i=0;i<80&&!f();i++)await T.z(50);return !!f()}};
 window.SpeechRecognition=window.webkitSpeechRecognition=class{start(){const s=window.UCAP;if(s)setTimeout(()=>{this.onresult({resultIndex:0,results:[Object.assign([{transcript:s}],{isFinal:true})]});this.onend()},200)}abort(){}};`;
-async function open(url, pre = '') {
+async function open(url, pre = '', size = null) {
   const { browserContextId } = await cmd('Target.createBrowserContext');
   const { targetId } = await cmd('Target.createTarget', { url: 'about:blank', browserContextId, width: 1300, height: 850 });
   const { sessionId: s } = await cmd('Target.attachToTarget', { targetId, flatten: true });
   await cmd('Page.enable', {}, s);
   await cmd('Emulation.setFocusEmulationEnabled', { enabled: true }, s);
+  if (size) await cmd('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: true }, s);
   await cmd('Page.addScriptToEvaluateOnNewDocument', { source: `${HELP}if(!sessionStorage.siap){sessionStorage.siap=1;${pre}}` }, s);
   await cmd('Page.navigate', { url: base + url }, s);
   const ev = async (code) => {
@@ -131,7 +145,7 @@ async function open(url, pre = '') {
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description);
     return r.result.value;
   };
-  const target = url.startsWith('/search') && !url.includes('youtu') ? '.main .song-row' : url.startsWith('/stream/watch') ? '.vplayer' : '.page';
+  const target = url.startsWith('/search') && !url.includes('youtu') ? '.main .song-row' : url.startsWith('/stream/watch') ? '.vplayer' : url === '/' ? '.scene' : '.page';
   for (let i = 0; i < 80; i++) { await sleep(100); if (await ev(`return !!document.querySelector('${target}')`).catch(() => false)) break; }
   const key = (k, c) => cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: k, windowsVirtualKeyCode: c }, s);
   return { ev, key, cmd: (m, p) => cmd(m, p, s) };
@@ -142,6 +156,84 @@ const VP = `const b=()=>document.querySelector('.vplayer'),v=()=>b()?.querySelec
 const nonton = (ep, code) => run(`/stream/watch/${ep}`, VP + code);
 const NP = `document.querySelector('.player-bar [title^="Layar pemutar"]').click();await T.z(200);document.querySelector('.np [aria-label="Kecepatan & timer"]').click();await T.z(200);`;
 
+// Pemutar resmi YouTube tiruan: waktunya jalan sendiri, video UYTBAD ditolak pemiliknya (kode 150).
+const YT = `window.UYT=[];window.YT={Player:class{constructor(el,o){const f=document.createElement('iframe');f.title='tiruan';el.replaceWith(f);Object.assign(this,{o,t:0,s:-1,n:0});UYT.push(this);setInterval(()=>{if(this.s===1)this.t+=.1},100);setTimeout(()=>o.events.onReady({}),150)}
+st(x){this.s=x;setTimeout(()=>this.o.events.onStateChange({data:x}),10)}loadVideoById(v){this.v=v.videoId;this.t=v.startSeconds||0;this.n++;if(this.v===window.UYTBAD){setTimeout(()=>this.o.events.onError({data:150}),50);return}this.st(-1);setTimeout(()=>this.st(3),50);setTimeout(()=>this.st(1),150)}
+playVideo(){if(this.s!==1)this.st(1)}pauseVideo(){if(this.s===1)this.st(2)}stopVideo(){this.s=5}seekTo(t){this.t=t}getCurrentTime(){return this.t}getDuration(){return 60}getVideoLoadedFraction(){return 1}setVolume(){}setPlaybackRate(){}}};
+window.host=()=>document.querySelector('.video-host');window.kotak=e=>e.getBoundingClientRect();window.utuh=()=>{const r=kotak(host());return getComputedStyle(host()).display!=='none'&&r.width>=200&&r.height>=200&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight};
+window.timpa=q=>{const a=kotak(host()),e=document.querySelector(q),b=e&&kotak(e);return !!b&&b.width>0&&Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1};`;
+
+// ---- Tampilan
+const THEMES = ['kaca', 'langit', 'galaksi', 'nusantara', 'piringan', 'hening'];
+const prefs = (state) => `localStorage['freease-settings']=JSON.stringify({state:${JSON.stringify(state)},version:3});`;
+const LONG = { ...song(0), title: 'Judul Lagu yang Sengaja Dibuat Sangat Panjang Sekali (Original Motion Picture Soundtrack)', artist: 'Nama Artis yang Panjang, Artis Kedua, Artis Ketiga' };
+const QUEUE = `localStorage['freease-queue']=JSON.stringify({queue:${JSON.stringify([LONG, ...songs(8, 1)])},index:0,from:''});`;
+const goto = async (p, url, pre, ready) => {
+  await p.ev(`${pre}window.LAMA=1;setTimeout(()=>location.assign(${JSON.stringify(url)}),0)`);
+  for (let i = 0; i < 100; i++) { await sleep(50); if (await p.ev(`return !window.LAMA&&!!document.querySelector('${ready}')`).catch(() => false)) return; }
+  throw new Error(`${url} tidak siap`);
+};
+// Buka layar pemutar, lalu tunggu animasi bukanya selesai.
+const OPEN_NP = `await T.until(()=>document.querySelector('.mini'));document.querySelector('.mini').click();await T.until(()=>document.querySelector('.np-title'));const diam=q=>Promise.all([...document.querySelectorAll(q)].flatMap(e=>e.getAnimations()).map(a=>a.finished.catch(()=>{})));await diam('.np');`;
+/** Bagian layar pemutar yang saling menimpa atau keluar layar; '' = rapi. */
+const CLASH = `const cek=(harus)=>{const bagian=[['saklar','.np-top .seg'],['sampul','.np-cover > :not(svg),.tonearm > *,.np-video'],['judul','.np-title'],['bilah','.np-seek'],['tombol','.np-controls'],['ekstra','.np-extra'],['lirik','.np-peek']]
+.flatMap(([n,q])=>[...document.querySelectorAll(q)].map(e=>[n,e.getBoundingClientRect()])).filter(([,r])=>r.width&&r.height);
+const x=harus.filter(n=>!bagian.some(b=>b[0]===n)).map(n=>'tanpa '+n);bagian.forEach(([n,a],i)=>{if(a.left<-1||a.right>innerWidth+1||a.top<-1||a.bottom>innerHeight+1)x.push(n+' keluar layar');
+bagian.slice(i+1).forEach(([m,b])=>{const w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(n!==m&&w>1&&h>1)x.push(n+' menimpa '+m+' '+Math.round(w)+'x'+Math.round(h))})});return x.join(', ')};
+const POKOK=['saklar','judul','bilah','tombol','ekstra'];`;
+const MAIN = `document.querySelector('.np-controls .play-btn').click();await T.until(()=>T.on()&&document.querySelector('.np-top .seg'));await T.z(60);await diam('.tonearm');`;
+const neat = (w, h) => async () => {
+  const p = await open('/music', QUEUE, [w, h]);
+  const out = [];
+  for (const theme of THEMES) {
+    await goto(p, '/music', prefs({ theme }), '.page');
+    const bad = await p.ev(`${OPEN_NP}${MAIN}${CLASH}return cek([...POKOK,'sampul'])`);
+    if (bad) out.push(`${theme}: ${bad}`);
+  }
+  // Mode Video, dan latar momen (sampulnya mengecil ke samping judul di HP tegak).
+  await goto(p, '/music?momen', prefs({ theme: 'kaca' }), '.page');
+  const bad = await p.ev(`${OPEN_NP}${MAIN}${CLASH}const o=[];for(let i=0;i<120&&!document.querySelector('.np.moment');i++)await T.z(100);o.push(document.querySelector('.np.moment')?cek(POKOK):'klip tidak muncul');
+    document.querySelectorAll('.np-top .seg button')[1].click();for(let i=0;i<120&&!document.querySelector('.np-video');i++)await T.z(100);await T.z(300);o.push(cek([...POKOK,'sampul']));return o.filter(Boolean).join(' / ')`);
+  if (bad) out.push(`momen/video: ${bad}`);
+  return out.join(' | ') || 'rapi';
+};
+// Lembar "Tambahkan ke antrean": buka, cari, ketuk baris menurut judulnya.
+const ADD = `const urut=()=>T.q().queue.map(x=>Number(x.id.slice(7))).join(),baris=t=>[...document.querySelectorAll('.qa-row')].find(r=>r.querySelector('.title').textContent===t);
+const ketuk=async t=>{await T.until(()=>baris(t));baris(t).click();await T.z(500)},pilih=async t=>{[...document.querySelectorAll('.qa .seg button')].find(b=>b.textContent===t).click();await T.z(150)};
+const cari=async v=>{const e=document.querySelector('.qa input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));await T.z(60);e.form.requestSubmit();await T.until(()=>document.querySelector('.qa-row'))};
+const tambah=async()=>{await T.until(()=>document.querySelector('.add-queue'));document.querySelector('.add-queue').click();await T.until(()=>document.querySelector('.qa input'))};`;
+const addFits = (w, h, extra = []) => async () => {
+  const p = await open('/music', QUEUE, [w, h]);
+  const out = [];
+  for (const [theme, watch] of [...THEMES.map((t) => [t, false]), ...extra]) {
+    const pre = watch ? `localStorage['freease-queue']=JSON.stringify({queue:${JSON.stringify(songs(4).map((x) => ({ ...x, yt: true })))},index:0,from:''});` : '';
+    await goto(p, '/music', prefs({ theme }) + pre, '.page');
+    const bad = await p.ev(`${ADD}await T.until(()=>document.querySelector('.mini'));document.querySelector('.mini').click();await T.until(()=>document.querySelector('.np'));await T.z(400);
+      const x=[],muat=q=>document.querySelectorAll(q).forEach(e=>{const r=e.getBoundingClientRect();if(!r.width||r.left<-1||r.right>innerWidth+1||e.scrollWidth>e.clientWidth+1)x.push((e.textContent||e.ariaLabel)+' terpotong')});
+      (${watch}?[...document.querySelectorAll('.watch-next .tab')][1]:document.querySelector('.np-extra [aria-label="Antrean"]')).click();await T.until(()=>document.querySelector('.q-head'));muat('.q-head .btn');
+      await tambah();if(document.querySelector('.qa .seg .on').textContent!==(${watch}?'Video':'Lagu'))x.push('jenis awalnya keliru');await cari('uji');
+      const s=document.querySelector('.sheet');await Promise.all(s.getAnimations().map(a=>a.finished));const b=s.getBoundingClientRect();if(b.top<0||b.bottom>innerHeight+1||s.scrollWidth>s.clientWidth+1)x.push('lembar tidak muat '+[b.top,b.bottom,s.scrollWidth,s.clientWidth].map(Math.round));muat('.qa-top .btn,.qa .seg button,.qa-row');
+      const [g1,g2]=[...document.querySelectorAll('.qa .seg')].map(e=>e.getBoundingClientRect().top);if(innerWidth>=360&&g1!==g2)x.push('pilihannya jadi dua baris');
+      s.scrollTop=9999;await T.z(100);const h=document.querySelector('.qa-head').getBoundingClientRect();if(Math.abs(h.top-b.top)>2)x.push('kepala lembar ikut tergulir '+[h.top,b.top].map(Math.round));return x.join(', ')`);
+    if (bad) out.push(`${theme}${watch ? ' tonton' : ''}: ${bad}`);
+  }
+  return out.join(' | ') || 'muat';
+};
+const PAGES = ['/music', '/search', '/library', '/liked', '/settings', '/stats', '/profile', '/stream', '/stream/anime', '/stream/komik', '/stream/jadwal', '/stream/koleksi', '/'];
+const themed = (theme) => async () => {
+  const p = await open('/music', QUEUE + prefs({ theme }), [360, 640]);
+  const out = [];
+  for (const url of PAGES) {
+    await goto(p, url, '', url === '/' ? '.scene' : '.page');
+    const bad = await p.ev(`await T.z(120);const h=document.documentElement,s=document.querySelector('.scene')?.getBoundingClientRect(),m=document.querySelector('.main')||h,x=[];
+      if(h.dataset.theme!=='${theme}')x.push('temanya '+h.dataset.theme);if(!s||s.width<innerWidth||s.height<innerHeight)x.push('latar tema tidak penuh');
+      if(${url !== '/'}&&!document.querySelector('.dock'))x.push('tanpa bilah bawah');
+      if(h.scrollWidth>innerWidth+1||m.scrollWidth>m.clientWidth+1)x.push('melebar ke samping '+Math.max(h.scrollWidth,m.scrollWidth));return x.join(', ')`);
+    if (bad) out.push(`${url}: ${bad}`);
+  }
+  return out.join(' | ') || 'ikut tema';
+};
+
 const tests = [
   ['dua Next serentak maju dua lagu', 'Lagu 2 Lagu 2', run('/search?q=a', `${PLAY}T.btn('Berikutnya').click();T.btn('Berikutnya').click();await T.z(500);return T.ui()+' '+T.au()`)],
   ['Next di ujung antrean menunggu radio lalu pindah', 'Lagu 100 Lagu 100', run('/search?q=lambat', `T.row(5).click();await T.z(300);T.btn('Berikutnya').click();await T.z(2200);return T.ui()+' '+T.au()`)],
@@ -151,7 +243,33 @@ const tests = [
   ['lagu pilihan sesudah lagu rusak tidak ikut dilewati', 'Lagu 3', run('/search?q=rusak', `T.row(1).click();await T.z(500);T.row(3).click();await T.z(1800);return T.ui()`)],
   ['gagal sekali di server: dicoba lagi, tidak dilewati', 'Lagu 1 true', run('/search?q=putus', `T.row(1).click();await T.z(1500);return T.ui()+' '+T.on()`)],
   ['gangguan di tengah lagu: posisi dan kecepatan tetap', 'posisi=true kecepatan=1.5', run('/search?q=a', `${PLAY}${NP}const r=document.querySelector('.sheet input[type=range]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(r,'1.5');r.dispatchEvent(new Event('input',{bubbles:true}));T.m().currentTime=20;await T.z(300);let e=0;T.m().addEventListener('emptied',()=>{e=1},{once:true});T.m().dispatchEvent(new Event('error'));await T.until(()=>e);await T.until(()=>T.on()&&T.m().currentTime>1);const t=T.m().currentTime;return 'posisi='+(t>=20&&t<24)+' kecepatan='+T.m().playbackRate`)],
-  ['YouTube membatasi server: menunggu di lagu yang sama, lalu lanjut sendiri', 'YouTube sedang membatasi server true Lagu 0 Lagu 0 1', run('/search?q=batas', `T.row(0).click();await T.until(()=>document.querySelector('.wait-note'));const a=document.querySelector('.wait-note b').textContent;for(let i=0;i<160&&!T.on();i++)await T.z(50);await T.until(()=>T.m().currentTime>0&&!document.querySelector('.wait-note'));return a+' '+T.on()+' '+T.ui()+' '+T.au()+' '+await (await fetch('/api/uji/diminta')).json()`)],
+  ['YouTube membatasi server: menunggu di lagu yang sama, lalu lanjut sendiri', 'YouTube sedang membatasi server true Lagu 0 Lagu 0 1', run('/search?q=batas', `T.row(0).click();await T.until(()=>document.querySelector('.wait-note'));const a=document.querySelector('.wait-note b').textContent;for(let i=0;i<160&&!T.on();i++)await T.z(50);await T.until(()=>T.m().currentTime>0&&!document.querySelector('.wait-note'));return a+' '+T.on()+' '+T.ui()+' '+T.au()+' '+await (await fetch('/api/uji/diminta')).json()`, prefs({ ytPlayer: 'off' }))],
+  ['YouTube menolak lama: lagu berikutnya dicoba, tidak menunggu di tempat', 'Lagu 2 true', run('/search?q=tolak', `T.row(1).click();await T.until(()=>T.on()&&T.ui()==='Lagu 2'&&T.m().currentTime>0);return T.ui()+' '+T.on()`, prefs({ ytPlayer: 'off' }))],
+  ['delapan lagu berturut-turut ditolak: tetap sampai ke lagu yang bisa', 'lanjut true', run('/search?q=tolakbanyak', `T.row(1).click();for(let i=0;i<4&&!await T.until(()=>T.on()&&Number(T.ui().slice(5))>8&&T.m().currentTime>0);i++);return (Number(T.ui().slice(5))>8?'lanjut':T.ui())+' '+T.on()`, prefs({ ytPlayer: 'off' }))],
+  ['YouTube menolak: ditanya, lalu pemutar resmi jalan, bisa dijeda & dilompati, dan lagu berikutnya kembali tanpa iklan', 'Lagu 1 LaguUji0001 terlihat jeda lanjut lompat Lagu 2 sembunyi on', run('/search?q=tolak', `T.row(1).click();if(!await T.until(()=>document.querySelector('.wait-note.ask')))return 'tidak ditanya';
+    if(UYT.length)return 'pemutar resmi dimuat sebelum disetujui';document.querySelector('.wait-note.ask .btn.primary').click();await T.until(()=>T.on()&&T.m().currentTime>.5);const o=[T.ui(),UYT[0].v,utuh()?'terlihat':'tidak terlihat'];
+    T.pp().click();o.push(await T.until(()=>!T.on()&&UYT[0].s===2)?'jeda':'tidak jeda');T.pp().click();o.push(await T.until(()=>T.on()&&UYT[0].s===1)?'lanjut':'tidak lanjut');
+    T.m().currentTime=30;await T.z(300);o.push(UYT[0].t>29&&T.m().currentTime>29?'lompat':'tidak lompat');UYT[0].st(0);await T.until(()=>T.ui()==='Lagu 2'&&T.on()&&T.m().currentTime>0);
+    o.push(T.ui(),getComputedStyle(host()).display==='none'&&UYT[0].s===5?'sembunyi':'masih tampil',JSON.parse(localStorage['freease-settings']).state.ytPlayer);return o.join(' ')`, YT)],
+  ['YouTube baru menolak sebentar: langsung ditanya, tidak disuruh menunggu', 'YouTube sedang menolak server', run('/search?q=tolakbentar', `T.row(1).click();await T.until(()=>document.querySelector('.wait-note'));return document.querySelector('.wait-note b')?.textContent`, YT)],
+  ['YouTube menolak, pengguna tidak mau: dilewati dan tidak ditanya lagi', 'Lagu 2 off 0', run('/search?q=tolak', `T.row(1).click();await T.until(()=>document.querySelector('.wait-note.ask'));document.querySelector('.wait-note.ask .btn').click();await T.until(()=>T.on()&&T.ui()==='Lagu 2');
+    return T.ui()+' '+JSON.parse(localStorage['freease-settings']).state.ytPlayer+' '+UYT.length`, YT)],
+  ['pemutar resmi: video yang dilarang pemiliknya dilewati', 'Lagu 2 true', run('/search?q=tolak', `window.UYTBAD='${id(1)}';T.row(1).click();await T.until(()=>T.on()&&T.ui()==='Lagu 2'&&T.m().currentTime>0);return T.ui()+' '+T.on()`, YT + prefs({ ytPlayer: 'on' }))],
+  ...[320, 360, 400].map((w) => [`Tampilan: pilihan sumber di Cari muat di layar ${w}`, 'muat', async () => (await open('/search', '', [w, 640])).ev(`await T.until(()=>document.querySelector('.src-switch button'));await document.fonts.ready;
+    const s=document.querySelector('.src-switch').getBoundingClientRect(),b=[...document.querySelectorAll('.src-switch button')].map(e=>e.getBoundingClientRect());return b.length===3&&b.every(r=>r.left>=s.left-1&&r.right<=s.right+1)&&s.right<=innerWidth?'muat':'keluar '+Math.round(b[2].right-s.right)`)]),
+  ...[[320, 568], [360, 740], [430, 932]].map(([w, h]) => [`Tampilan: pemutar resmi di ${w}x${h} selalu terlihat dan tidak menutupi tombol`, 'rapi', async () => {
+    const p = await open('/search?q=tolak', YT + prefs({ ytPlayer: 'on' }), [w, h]);
+    return p.ev(`const o=[];T.row(1).click();if(!await T.until(()=>T.on()&&T.m().currentTime>.3))return 'tidak jalan';await T.z(300);if(!utuh())o.push('melayang: tidak utuh');for(const q of ['.mini','.dock'])if(timpa(q))o.push('melayang menimpa '+q);
+      ${OPEN_NP}await T.z(700);${CLASH}const st=document.querySelector('.np-stage').style;st.transform='translateY(9px)';await T.z(500);if(Math.abs(kotak(host()).top-kotak(document.querySelector('.np-video')).top)>2)o.push('videonya tertinggal saat tata letak bergeser');st.transform='';await T.z(500);
+      const r=kotak(host()),v=kotak(document.querySelector('.np-video')||document.body);if(Math.abs(r.top-v.top)>2||r.width<200)o.push('layar pemutar: videonya tidak di tempatnya '+Math.round(r.width));for(const q of ['.np-title','.np-seek','.np-controls','.np-top'])if(timpa(q))o.push('menimpa '+q);o.push(cek(['judul','bilah','tombol','ekstra','sampul']));
+      document.querySelector('.np-extra [aria-label="Lirik"]').click();await T.z(900);if(!utuh())o.push('tab lirik: tidak utuh');for(const q of ['.np-title','.np-seek','.np-controls','.np-top'])if(timpa(q))o.push('tab lirik: menimpa '+q);return o.filter(Boolean).join(' | ')||'rapi'`);
+  }]),
+  ['keterangan lagu ikut dikirim untuk mencari versi di sumber lain', 'Lagu 0|Artis|60', run('/search?q=a', `${PLAY}return (await fetch('/api/uji/keterangan?id=${id(0)}')).json()`)],
+  ['sumber Audius: daftar ramai, diputar, tanpa pilihan Video', 'Terbuka 70 audius-uji70 tanpa saklar', async () => {
+    const p = await open('/search?t=audius', prefs({ searchSource: 'audius' }));
+    return p.ev(`await T.until(()=>T.row(0));T.row(0).click();await T.until(()=>T.on()&&T.m().currentTime>0);document.querySelector('.player-bar [title^="Layar pemutar"]').click();await T.until(()=>document.querySelector('.np-title'));await T.z(200);
+      return T.ui()+' '+T.m().dataset.song+' '+(document.querySelector('.np-top .seg')?'ada saklar':'tanpa saklar')`);
+  }],
   ['server tak terjangkau: menunggu, tidak melompat ke lagu lain', 'Internet terputus true Lagu 0', run('/search?q=hilang', `T.row(0).click();await T.until(()=>document.querySelector('.wait-note'));const a=document.querySelector('.wait-note b').textContent;for(let i=0;i<200&&!T.on();i++)await T.z(50);await T.until(()=>T.m().currentTime>0);return a+' '+T.on()+' '+T.ui()`)],
   ['jeda selagi menunggu: tidak mulai sendiri', 'false false', run('/search?q=batas-lain', `T.row(0).click();await T.until(()=>document.querySelector('.wait-note')||T.on());T.pp().click();await T.z(400);return T.on()+' '+!!document.querySelector('.wait-note')`)],
   ['lagu berikutnya disiapkan sebelum habis, lalu langsung bunyi', 'AUDIO blob: Lagu 1 true', run('/search?q=a', `${PLAY}T.m().currentTime=30;await T.z(3000);T.btn('Berikutnya').click();await T.until(()=>T.au()==='Lagu 1'&&T.m().currentTime>0);return T.m().tagName+' '+T.m().src.slice(0,5)+' '+T.ui()+' '+T.on()`)],
@@ -189,6 +307,7 @@ const tests = [
     return p.ev(`return T.m().currentTime+' '+T.m().volume.toFixed(2)`);
   }],
   ['digeser tepat saat memudar untuk jeda: tetap jeda, volume pulih', 'false 1', run('/search?q=a', `${PLAY}T.pp().click();T.m().currentTime=10;await T.z(800);return T.on()+' '+T.m().volume`)],
+  ['dijeda tepat saat lagu mulai: benar-benar berhenti', 'false 1 Putar', run('/search?q=a', `${PLAY}T.pp().click();await T.z(900);return T.on()+' '+T.m().volume+' '+T.pp().getAttribute('aria-label')`, `const P=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){return P.call(this).then(()=>new Promise(f=>setTimeout(f,150)))};`)],
   ['antrean dipulihkan: posisinya benar, diambil saat diputar saja', 'src=false posisi=true', run('/music', `await T.z(500);const a=!!T.m().getAttribute('src');T.pp().click();await T.until(()=>T.on()&&T.m().currentTime>1);const t=T.m().currentTime;return 'src='+a+' posisi='+(t>=40&&t<43)`, `localStorage['freease-pos']=JSON.stringify({id:'${id(3)}',t:40});localStorage['freease-queue']=JSON.stringify({queue:[${JSON.stringify(song(3))}],index:0,from:''});`)],
   ['posisi milik lagu lain tidak dipakai', 'true', run('/music', `T.pp().click();await T.until(()=>T.on()&&T.m().currentTime>0);return String(T.m().currentTime<3)`, `localStorage['freease-pos']=JSON.stringify({id:'${id(9)}',t:40});localStorage['freease-queue']=JSON.stringify({queue:[${JSON.stringify(song(3))}],index:0,from:''});`)],
   ['antrean "Bosan" dilompati tanpa dibuang', 'Lagu 100 26', async () => {
@@ -247,11 +366,124 @@ const tests = [
     await p.key('Escape', 27); await sleep(300); out.push(await st(`return document.querySelector('.vmenu')?'terbuka':'tutup'`));
     return out.join(' ');
   }],
+  // Perangkat lambat: bingkai pertama menu baru tampak 0,6 dtk sesudah dibuka. Sorotan tidak boleh tertinggal di bawahnya.
+  ['Stream: remote TV, menu yang lambat tampak tetap menerima sorotan', 'Kualitas Server', async () => {
+    const p = await open('/stream/watch/satu', `localStorage['freease-settings']=JSON.stringify({state:{navMode:'dpad'},version:0});`);
+    const st = (code) => p.ev(`${VP}const sorot=()=>document.querySelector('.tv-focus')?.querySelector('span')?.textContent??document.querySelector('.tv-focus')?.ariaLabel;${code}`);
+    await st(`await lama(jalan);const c=document.createElement('style');c.textContent='.vmenu{animation:fade .6s steps(1,end)!important}';document.head.append(c);v().pause();await T.z(300);document.querySelector('.vplayer [aria-label="Pengaturan pemutar"]').click()`);
+    await sleep(350);
+    const a = await st(`return sorot()`);
+    await p.key('ArrowDown', 40); await sleep(150);
+    return `${a} ${await st(`return sorot()`)}`;
+  }],
+  ['Tampilan: Cari di tengah bilah bawah dan paling tinggi', 'benar', async () => {
+    const p = await open('/music', '', [360, 640]);
+    const out = [];
+    for (const [w, h] of [[320, 568], [360, 640], [390, 844], [820, 1180]]) {
+      await p.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true });
+      for (const url of ['/music', '/stream']) {
+        await goto(p, url, '', '.dock');
+        const bad = await p.ev(`await T.z(150);const d=document.querySelector('.dock'),i=[...d.querySelectorAll('a,button')],r=e=>e.getBoundingClientRect(),c=d.querySelector('.dock-go span'),x=[];
+          if(i.length!==5||!/Cari/.test(i[2].textContent))x.push('urutan '+i.map(e=>e.textContent));
+          if(Math.abs(r(c).left+r(c).width/2-innerWidth/2)>2)x.push('Cari tidak di tengah');
+          if(i.some((e,n)=>n!==2&&r(e.querySelector('svg')).top<=r(c).top+8))x.push('Cari tidak lebih tinggi');
+          if(r(d).left<0||r(d).right>innerWidth||r(d).bottom>innerHeight)x.push('keluar layar');return x.join(', ')`);
+        if (bad) out.push(`${w}${url}: ${bad}`);
+      }
+    }
+    return out.join(' | ') || 'benar';
+  }],
+  ...[[320, 568], [360, 640], [390, 844], [844, 390], [820, 1180]].map(([w, h]) => [`Tampilan: layar pemutar ${w}x${h} tidak bertumpuk di enam tema`, 'rapi', neat(w, h)]),
+  ...THEMES.map((t) => [`Tampilan: tema ${t} berlaku di semua halaman`, 'ikut tema', themed(t)]),
+  ['Tampilan: lirik melayang digeser, letaknya diingat, diketuk membuka pemutar', 'pindah tetap pemutar tutup', async () => {
+    const p = await open('/music?momen', QUEUE + prefs({ bubble: true }), [390, 844]);
+    const at = () => p.ev(`await T.until(()=>document.querySelector('.bubble')?.style.left);const r=document.querySelector('.bubble').getBoundingClientRect();return [r.left,r.top,r.width]`);
+    const mouse = (type, x, y) => p.cmd('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+    const out = [];
+    const [x, y] = await at();
+    await mouse('mousePressed', x + 40, y + 20); await mouse('mouseMoved', x + 45, y - 100); await mouse('mouseMoved', x + 40, y - 180); await mouse('mouseReleased', x + 40, y - 180);
+    await sleep(150);
+    const b = await at();
+    out.push(Math.abs(y - 200 - b[1]) < 3 ? 'pindah' : `dari ${y} ke ${b[1]}`);
+    await goto(p, '/library', '', '.page');
+    const c = await at();
+    out.push(Math.abs(c[1] - b[1]) < 3 ? 'tetap' : `jadi ${c[1]}`);
+    await mouse('mousePressed', c[0] + 40, c[1] + 20); await mouse('mouseReleased', c[0] + 40, c[1] + 20);
+    out.push(await p.ev(`return await T.until(()=>document.querySelector('.np'))?'pemutar':'tidak terbuka'`));
+    out.push(await p.ev(`document.querySelector('.np-top [aria-label="Tutup"]').click();await T.until(()=>document.querySelector('.bubble button'));document.querySelector('.bubble button').click();await T.z(150);return document.querySelector('.bubble')?'masih ada':'tutup'`));
+    return out.join(' ');
+  }],
+  ['Tampilan: latar pemutar memakai momen klipnya, bisu, dan berulang di momen itu', 'klip bisu momen kontur', async () => {
+    const p = await open('/music?momen', QUEUE, [390, 844]);
+    return p.ev(`${OPEN_NP}const v=()=>document.querySelector('.moment-clip');for(let i=0;i<120&&!document.querySelector('.np.moment .moment-clip.show');i++)await T.z(100);
+      const o=[document.querySelector('.np.moment .moment-clip.show')?'klip':'tanpa klip',v()?.muted?'bisu':'bersuara'];v().currentTime=21;await T.z(900);
+      const t=v().currentTime;o.push(t>=5.5&&t<9?'momen':'di '+t);o.push(document.querySelector('.np-heat path')?.getAttribute('d')?'kontur':'tanpa kontur');return o.join(' ')`);
+  }],
+  ['Tampilan: lagu tanpa klip memakai sampulnya, pemutar tetap jalan', 'sampul true', async () => {
+    const p = await open('/music', QUEUE, [390, 844]);
+    return p.ev(`${OPEN_NP}document.querySelector('.np-controls .play-btn').click();await T.z(2200);const b=getComputedStyle(document.querySelector('.np-bg')).backgroundImage;return (document.querySelector('.np.moment')?'klip':/url/.test(b)?'sampul':'kosong')+' '+T.on()`);
+  }],
+  ['Tampilan: digulir: lirik, lalu keterangan lagu; lirik bisa diperbesar', 'np-stage,np-lyrics,np-about,np-next Baris lirik 1 Keterangan lagu uji penuh kembali', async () => {
+    const p = await open('/music?momen', QUEUE, [390, 844]);
+    return p.ev(`${OPEN_NP}const s=document.querySelector('.np-scroll'),o=[[...s.children].map(e=>[e.offsetTop,[...e.classList].at(-1)]).sort((a,b)=>a[0]-b[0]).map(e=>e[1]).join()];
+      s.scrollTo({top:document.querySelector('.np-lyrics').offsetTop,behavior:'instant'});await T.until(()=>document.querySelector('.np-lyrics .line'));o.push(document.querySelector('.np-lyrics .line')?.innerText.trim());
+      s.scrollTo({top:document.querySelector('.np-about').offsetTop,behavior:'instant'});await T.until(()=>document.querySelector('.np-about .about-text'));o.push(document.querySelector('.np-about .about-text')?.textContent);
+      document.querySelector('.np-lyrics header button').click();await T.until(()=>document.querySelector('.np-lines .line'));o.push(document.querySelector('.np-lines .line')?'penuh':'tidak membesar');
+      document.querySelector('.np-extra [aria-label="Lirik"]').click();await T.until(()=>document.querySelector('.np-cover')||document.querySelector('.np-art.empty'));o.push(document.querySelector('.np-lines')?'masih lirik':'kembali');return o.join(' ')`);
+  }],
+  ['Tampilan: remote TV, sorotan awal di isi halaman, lalu di tombol putar layar pemutar', 'isi Putar', async () => {
+    const p = await open('/music', QUEUE + prefs({ navMode: 'dpad' }));
+    const at = `document.querySelector('.tv-focus')`;
+    const a = await p.ev(`await T.until(()=>${at});return ${at}?.closest('.home-top,.sidebar')?'hiasan atas: '+${at}.ariaLabel:'isi'`);
+    return p.ev(`document.querySelector('.player-bar [title^="Layar pemutar"]').click();await T.until(()=>${at}?.closest('.np'));await T.z(300);return '${a} '+${at}.ariaLabel`);
+  }],
+  ['Tampilan: lirik melayang tetap di dalam layar TV yang diperbesar', 'diperbesar terlihat', async () => {
+    const p = await open('/music', '', [1920, 1080]);
+    await goto(p, '/music', QUEUE + prefs({ navMode: 'dpad', bubble: true }), '.bubble');
+    return p.ev(`await T.z(900);const r=document.querySelector('.bubble').getBoundingClientRect();return (document.documentElement.currentCSSZoom>1?'diperbesar ':'biasa ')+(r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight?'terlihat':'di luar layar '+[r.left,r.top].map(Math.round))`);
+  }],
+  ['Tampilan: lagu yang durasinya belum diketahui: bilah posisi kosong, bukan penuh', '0:40 0:00 0%', run('/music', `await T.until(()=>document.querySelector('.player-bar .seek'));const s=document.querySelector('.player-bar .seek');return s.innerText.trim().split(/\\s+/).join(' ')+' '+(s.querySelector('.knob').style.left||'0%')`, `localStorage['freease-pos']=JSON.stringify({id:'${id(3)}',t:40});localStorage['freease-queue']=JSON.stringify({queue:[${JSON.stringify({ ...song(3), duration: 0 })}],index:0,from:''});`)],
+  ['Tampilan: jendela mini dibuka saat Freease ditinggal, sekali, dan hanya selagi lagu jalan', '0 1 1', async () => {
+    const p = await open('/music', `${QUEUE}Object.defineProperty(Document.prototype,'pictureInPictureEnabled',{get:()=>true});window.P=0;
+      HTMLVideoElement.prototype.requestPictureInPicture=async function(){P++;Object.defineProperty(document,'pictureInPictureElement',{value:this,configurable:true})};
+      window.H=v=>{Object.defineProperty(document,'hidden',{value:v,configurable:true});document.dispatchEvent(new Event('visibilitychange'))};`);
+    const leave = async () => { await p.cmd('Runtime.evaluate', { expression: 'H(true)', userGesture: true }); await sleep(400); const n = await p.ev('return P'); await p.ev('H(false)'); return n; };
+    const out = [await leave()];
+    await p.ev(`T.pp().click();await T.until(()=>T.on()&&T.m().currentTime>0)`);
+    out.push(await leave(), await leave());
+    return out.join(' ');
+  }],
+  ['Tampilan: lembar Tambahkan ke antrean muat di HP terkecil, semua tema dan layar tonton', 'muat', addFits(320, 568, [['kaca', true]])],
+  ['Tampilan: lembar Tambahkan ke antrean di HP 360, semua tema, pilihannya sebaris', 'muat', addFits(360, 640)],
+  ['tambah ke antrean: berurutan sesudah yang diputar, dipindah bukan digandakan, bisa dibatalkan', '0,4,2,1,3,5,6,7,8 / 0,2,1,3,5,6,7,8 / 0,2,1,5,6,7,8,3 tutup', async () => {
+    const p = await open('/music', QUEUE);
+    return p.ev(`${ADD}await T.until(()=>T.btn('Antrean'));T.btn('Antrean').click();await tambah();await cari('uji');await T.until(()=>baris('Lagu 4'));baris('Lagu 4').click();baris('Lagu 2').click();await T.z(500);const o=[urut()+(document.querySelectorAll('.qa-row.in').length===2?'':' tandanya kurang')];await ketuk('Lagu 4');o.push(urut());
+      await pilih('Paling akhir');await ketuk('Lagu 3');o.push(urut());const s=document.querySelector('.sheet');s.style.height='260px';s.scrollTop=9999;await T.z(100);if(Math.abs(document.querySelector('.qa-head').getBoundingClientRect().top-s.getBoundingClientRect().top)>2)o.push('celah di atas kepala lembar');document.querySelector('.qa-top .btn').click();await T.z(200);return o.join(' / ')+(document.querySelector('.scrim')?' terbuka':' tutup')`);
+  }],
+  ['video di antrean lagu: tampil sebagai video saat gilirannya, lalu lagu kembali hanya audio', 'Lagu 50 video true / Lagu 1 lagu false', async () => {
+    const p = await open('/music?momen', QUEUE);
+    return p.ev(`${ADD}const mode=()=>JSON.parse(localStorage['freease-settings']||'{}').state?.videoMode??false,kini=async()=>{await T.z(900);return T.ui()+' '+(document.querySelector('.np.watch .watch-slot:not(.poster)')?'video':document.querySelector('.np.watch')?'poster':'lagu')+' '+mode()};
+      await T.until(()=>T.btn('Antrean'));T.pp().click();await T.until(()=>T.on()&&T.m().currentTime>0);T.btn('Antrean').click();await tambah();await pilih('Video');await cari('uji');await ketuk('Lagu 50');document.querySelector('.qa-top .btn').click();
+      await T.z(200);document.querySelector('.player-bar [title^="Layar pemutar"]').click();await T.z(300);const lanjut=()=>document.querySelector('.np [aria-label="Berikutnya"]').click();lanjut();await T.until(()=>document.querySelector('.watch-slot:not(.poster)'));const a=await kini();lanjut();return a+' / '+await kini()`);
+  }],
+  ['tambah ke antrean dengan remote TV: mengetik, mencari, memilih', 'Cari untuk antrean / 0,0,1,2,3,4,5,6,7,8', async () => {
+    const p = await open('/music', '', [1920, 1080]);
+    await goto(p, '/music', QUEUE + prefs({ navMode: 'dpad' }), '.player-bar');
+    const first = await p.ev(`${ADD}await T.z(600);T.btn('Antrean').click();await tambah();await T.until(()=>document.querySelector('.qa .tv-focus'));return document.querySelector('.tv-focus')?.ariaLabel`);
+    await p.key('Enter', 13); await sleep(150);
+    await p.cmd('Input.insertText', { text: 'uji' });
+    await p.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
+    await p.ev(`await T.until(()=>document.querySelector('.qa-row'));await T.z(300)`);
+    for (let i = 0; i < 6 && !(await p.ev(`return !!document.querySelector('.qa-row.tv-focus')`)); i++) { await p.key('ArrowDown', 40); await sleep(150); }
+    await p.key('Enter', 13); await sleep(500);
+    return `${first} / ${await p.ev(`${ADD}return urut()`)}`;
+  }],
 ];
 
 let failed = 0;
-// npm run e2e -- kata  → hanya tes yang namanya memuat kata itu
-const queue = tests.filter(([name]) => !process.argv[2] || name.includes(process.argv[2]));
+// npm run e2e -- pola  → hanya tes yang namanya cocok dengan pola itu (regex)
+const word = new RegExp(process.argv[2] ?? '');
+const queue = tests.filter(([name]) => word.test(name));
 const count = queue.length;
 await Promise.all([0, 1, 2].map(async () => {
   for (let t = queue.shift(); t; t = queue.shift()) {
@@ -262,8 +494,11 @@ await Promise.all([0, 1, 2].map(async () => {
   }
 }));
 console.log(`\n${count - failed}/${count} lulus`);
+const gone = new Promise((f) => chrome.once('exit', f));
+void cmd('Browser.close').catch(() => {});
+await Promise.race([gone, sleep(3000)]);
 chrome.kill();
 srv.close();
-await sleep(300);
-rmSync(tmp, { recursive: true, force: true });
+// Berkas sementara yang masih dipegang browser bukan kegagalan tes.
+try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* dibersihkan sistem */ }
 process.exit(failed ? 1 : 0);

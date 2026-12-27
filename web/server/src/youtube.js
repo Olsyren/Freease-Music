@@ -56,12 +56,14 @@ function thumbOf(item) {
   return url;
 }
 
-function parseDuration(s) {
-  if (!s) return 0;
-  const p = String(s).split(':').map(Number);
-  if (p.some(Number.isNaN)) return 0;
-  return p.reduce((a, b) => a * 60 + b, 0);
+/** "3:45", "1:02:03", atau tulisan Indonesia "3.45" → detik. */
+const CLOCK = /^\d+[:.]\d{2}([:.]\d{2})?$/;
+export function parseDuration(s) {
+  const t = String(s ?? '').trim();
+  return CLOCK.test(t) ? t.split(/[:.]/).reduce((a, b) => a * 60 + Number(b), 0) : 0;
 }
+/** Durasi dari pustaka: hitungan detiknya salah untuk "4.30" (jadi 430), jadi teksnya yang didahulukan. */
+const lasts = (d) => parseDuration(text(d?.text)) || d?.seconds || 0;
 
 const TYPE_WORDS = /^(lagu|song|video|single|ep|album|playlist|artis|artist|episode|podcast)$/i;
 
@@ -77,7 +79,7 @@ export function mapMusicItem(it) {
   const artistRun = runs.find((r) => r.endpoint?.payload?.browseId?.startsWith('UC'));
   const artist = it.artists?.map((a) => a.name).join(', ') || it.author?.name || text(artistRun?.text) || parts[0] || '';
   const artistId = it.artists?.[0]?.channel_id || it.author?.channel_id || artistRun?.endpoint?.payload?.browseId || null;
-  const duration = it.duration?.seconds || parseDuration(parts.find((p) => /^\d+:\d{2}(:\d{2})?$/.test(p)));
+  const duration = lasts(it.duration) || parseDuration(parts.find((p) => CLOCK.test(p)));
   const album = it.album?.name || (parts.length >= 3 && !/ditonton|views|x /i.test(parts[1]) ? parts[1] : null);
   return { id, title, artist, artistId, album: album || null, duration, thumbnail: thumbOf(it) };
 }
@@ -92,7 +94,7 @@ export function mapVideo(v) {
     artist: v.author?.name || text(v.short_byline_text) || '',
     artistId: v.author?.id || null,
     album: null,
-    duration: v.duration?.seconds || parseDuration(text(v.length_text)),
+    duration: lasts(v.duration) || parseDuration(text(v.length_text)),
     thumbnail: thumbOf(v),
     // Info tambahan untuk tampilan ala YouTube (tab Video).
     views: text(v.short_view_count) || text(v.view_count) || null,
@@ -298,7 +300,7 @@ async function youtubeRelated(id) {
     const [views, published] = rows[1] || [];
     return {
       id: n.content_id, title: text(n.metadata?.title), artist: rows[0]?.[0] || '', artistId: null, album: null,
-      duration: parseDuration(badge?.replace(/\./g, ':')), thumbnail: thumbOf({ thumbnails: n.content_image?.image || n.content_image?.primary_thumbnail?.image }),
+      duration: parseDuration(badge), thumbnail: thumbOf({ thumbnails: n.content_image?.image || n.content_image?.primary_thumbnail?.image }),
       views: views ? (/\d/.test(views) && !/[a-z]{3,}/i.test(views) ? `${views} x ditonton` : views) : null, published: published || null,
     };
   };
@@ -325,7 +327,7 @@ export async function related(id, src = 'music') {
         artist: it.artists?.map((a) => a.name).join(', ') || it.author || '',
         artistId: it.artists?.[0]?.channel_id || null,
         album: it.album?.name || null,
-        duration: it.duration?.seconds || parseDuration(text(it.duration?.text)),
+        duration: lasts(it.duration),
         thumbnail: thumbOf(it),
       };
     }).filter(Boolean);

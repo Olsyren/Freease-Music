@@ -3,7 +3,9 @@ import ReactDOM from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import { usePlayer } from './player/player';
+import './theme/fonts';
 import './styles.css';
+import './stream/stream.css';
 
 // Versi baru dicek saat aplikasi dibuka lagi dan tiap 30 menit, lalu dipasang (muat ulang) hanya saat baru
 // dibuka atau tab tidak terlihat, dan tidak ada audio/video yang sedang diputar. Yang baru saja dijeda (mis.

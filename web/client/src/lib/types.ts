@@ -49,3 +49,5 @@ export interface PlayEvent {
 }
 
 export const isLocalFile = (id: string) => id.startsWith('file:');
+/** Lagu dari Audius: tidak punya klip, subtitle, atau potongan sponsor YouTube. */
+export const isAudius = (id: string) => id.startsWith('audius-');

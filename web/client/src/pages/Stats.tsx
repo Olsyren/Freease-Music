@@ -84,7 +84,7 @@ export default function Stats() {
           {s.artists.slice(0, 5).map((a, i) => (
             <Link key={a.artist} to={a.artistId ? `/artist/${a.artistId}` : '#'} className="rank">
               <div className="n">{i + 1}</div>
-              <Artwork src={art(a.sample)} round style={{ width: 52, height: 52 }} />
+              <Artwork src={art(a.sample)} round />
               <div style={{ minWidth: 0 }}><div className="title ellipsis">{a.artist}</div><div className="sub">{Math.round(a.ms / 60000)} menit • {a.plays}× diputar</div></div>
             </Link>
           ))}
@@ -93,7 +93,7 @@ export default function Stats() {
           {s.songs.slice(0, 10).map((x, i) => (
             <div key={x.song.id} className="rank" style={{ cursor: 'pointer' }} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && (e.currentTarget as HTMLElement).click()} onClick={() => play(s.songs.slice(0, 50).map((y) => y.song), i, 'Lagu teratas kamu')}>
               <div className="n">{i + 1}</div>
-              <Artwork src={art(x.song)} style={{ width: 52, height: 52, borderRadius: 6 }} />
+              <Artwork src={art(x.song)} />
               <div style={{ minWidth: 0 }}><div className="title ellipsis">{x.song.title}</div><div className="sub ellipsis">{x.song.artist} • {x.plays}× • {Math.round(x.ms / 60000)} mnt</div></div>
             </div>
           ))}
@@ -102,8 +102,8 @@ export default function Stats() {
             <>
               <div className="h2">Paling sering dilewati</div>
               {skipped.map((x) => (
-                <div key={x.song.id} className="rank" style={{ gridTemplateColumns: '52px 1fr' }}>
-                  <Artwork src={art(x.song)} style={{ width: 52, height: 52, borderRadius: 6 }} />
+                <div key={x.song.id} className="rank" style={{ gridTemplateColumns: '52px minmax(0,1fr)' }}>
+                  <Artwork src={art(x.song)} />
                   <div style={{ minWidth: 0 }}><div className="title ellipsis">{x.song.title}</div><div className="sub">{x.song.artist} • dilewati {skipCount.get(x.song.id)}×</div></div>
                 </div>
               ))}

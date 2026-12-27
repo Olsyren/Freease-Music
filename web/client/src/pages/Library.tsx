@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  BarChart3, ChevronDown, ChevronUp, Download, Folder, FolderInput, HardDrive, Heart, History as HistoryIcon, Pencil, Pin, Plus, Repeat, Sparkles, Trash2, TrendingUp, X,
+  BarChart3, ChevronDown, ChevronUp, Download, Folder, FolderInput, HardDrive, Heart, History as HistoryIcon, Pencil, Pin, Plus, Repeat, Sparkles, Trash2, TrendingUp, X, type LucideIcon,
 } from 'lucide-react';
 import { art, fmtTime } from '../lib/api';
 import * as db from '../lib/db';
@@ -10,28 +10,15 @@ import { toast } from '../lib/toast';
 import type { LocalPlaylist, Song } from '../lib/types';
 import { play } from '../player/player';
 import { Collection } from '../components/Collection';
-import { Artwork, Card, Empty, Sheet } from '../components/ui';
+import { Glyph } from '../components/Glyph';
+import { Card, Empty, Sheet, SongRow } from '../components/ui';
 import { DownloadAll } from './Browse';
 
-const grad = (a: string, b: string) => ({ background: `linear-gradient(135deg,${a},${b})`, display: 'flex', alignItems: 'center', justifyContent: 'center' } as const);
-
-function Row({ to, title, sub, cover, pinned }: { to: string; title: string; sub: string; cover: React.ReactNode; pinned?: boolean }) {
-  return (
-    <Link to={to} className="song-row" style={{ gridTemplateColumns: 'auto 1fr' }}>
-      <div style={{ width: 56, height: 56, borderRadius: 8, overflow: 'hidden' }}>{cover}</div>
-      <div style={{ minWidth: 0 }}>
-        <div className="title ellipsis" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>{pinned && <Pin size={14} color="var(--a)" />}{title}</div>
-        <div className="sub ellipsis">{sub}</div>
-      </div>
-    </Link>
-  );
-}
-
 export const SMART = {
-  top: { title: 'Sering kamu putar', sub: 'Lagu paling sering 30 hari terakhir', icon: TrendingUp, c: ['#FF6437', '#E8115B'] },
-  repeat: { title: 'Diulang terus', sub: 'Diputar ≥ 3× minggu ini', icon: Repeat, c: ['#7B4DFF', '#2D46B9'] },
-  forgotten: { title: 'Lama tak didengar', sub: 'Lagu disukai yang sebulan tidak diputar', icon: HistoryIcon, c: ['#27856A', '#1E3264'] },
-  newlikes: { title: 'Baru disukai', sub: 'Lagu yang terakhir kamu sukai', icon: Heart, c: ['#F037A5', '#8C1932'] },
+  top: { title: 'Sering kamu putar', sub: 'Lagu paling sering 30 hari terakhir', icon: TrendingUp },
+  repeat: { title: 'Diulang terus', sub: 'Diputar ≥ 3× minggu ini', icon: Repeat },
+  forgotten: { title: 'Lama tak didengar', sub: 'Lagu disukai yang sebulan tidak diputar', icon: HistoryIcon },
+  newlikes: { title: 'Baru disukai', sub: 'Lagu yang terakhir kamu sukai', icon: Heart },
 } as const;
 type SmartKind = keyof typeof SMART;
 
@@ -49,6 +36,14 @@ async function loadSmart(kind: SmartKind): Promise<Song[]> {
   return out.sort(() => Math.random() - 0.5).slice(0, 100);
 }
 
+function Tile({ to, icon: Icon, title, sub }: { to: string; icon: LucideIcon; title: string; sub: string }) {
+  return <Link to={to} className="tile"><Icon size={23} strokeWidth={1.8} /><div style={{ minWidth: 0 }}><div className="title">{title}</div><div className="sub">{sub}</div></div></Link>;
+}
+
+function PlaylistCard({ p }: { p: LocalPlaylist }) {
+  return <Card to={`/playlist/${p.id}`} image={p.songs[0] ? art(p.songs[0], true) : null} title={<>{p.pinned && <Pin size={13} className="pin-mark" />}{p.name}</>} sub={`${p.songs.length} lagu`} onPlay={p.songs.length ? () => play(p.songs, 0, p.name) : undefined} />;
+}
+
 export default function Library() {
   const lists = useLibrary(db.playlists, []);
   const liked = useLibrary(db.likedSongs, []);
@@ -56,64 +51,65 @@ export default function Library() {
   const artists = useLibrary(db.followedArtists, []);
   const [filter, setFilter] = useState(0);
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [smartOpen, setSmartOpen] = useState(true);
   const [creating, setCreating] = useState(false);
   const nav = useNavigate();
   const folders = new Map<string, LocalPlaylist[]>();
   lists.filter((p) => p.folder).forEach((p) => folders.set(p.folder, [...(folders.get(p.folder) || []), p]));
+  const loose = lists.filter((p) => !p.folder);
+  const all = filter === 0;
 
   return (
     <div className="page">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div className="h1">Koleksi Kamu</div>
-        <button className="icon-btn" aria-label="Playlist baru" onClick={() => setCreating(true)}><Plus size={24} /></button>
+      <div className="home-top" style={{ marginBottom: 6 }}>
+        <div className="h1" style={{ order: 0, flex: '1 1 auto', margin: 0 }}>Koleksi</div>
+        <button className="btn" onClick={() => setCreating(true)}><Plus size={18} />Playlist</button>
       </div>
       <div className="chips">
         {['Semua', 'Playlist', 'Artis', 'Unduhan'].map((t, i) => <button key={t} className={`chip ${filter === i ? 'on' : ''}`} onClick={() => setFilter(i)}>{t}</button>)}
       </div>
-      {(filter === 0 || filter === 1) && <Row to="/liked" title="Lagu yang Disukai" sub={`Playlist • ${liked.length} lagu`} cover={<div style={{ ...grad('#4b2bd1', '#a78bfa'), width: '100%', height: '100%' }}><Heart fill="#fff" color="#fff" /></div>} />}
-      {(filter === 0 || filter === 3) && <Row to="/downloads" title="Unduhan" sub={`Offline • ${dls.length} lagu`} cover={<div style={{ ...grad('#0fb57d', '#0d5e91'), width: '100%', height: '100%' }}><Download color="#fff" /></div>} />}
-      {filter === 0 && (
-        <>
-          <Row to="/local" title="Musik & video di perangkat" sub="Putar berkas MP3, FLAC, M4A, MP4, MKV…" cover={<div style={{ ...grad('#FF8A3D', '#B4235A'), width: '100%', height: '100%' }}><HardDrive color="#fff" /></div>} />
-          <Row to="/history" title="Riwayat putar" sub="Semua yang pernah kamu dengar" cover={<div style={{ ...grad('#3A3A55', '#1E1E2C'), width: '100%', height: '100%' }}><HistoryIcon color="#fff" /></div>} />
-          <Row to="/stats" title="Rekap & statistik" sub="Menit dengar, artis & lagu teratas, jam favorit" cover={<div style={{ ...grad('#8B5CF6', '#EC4899'), width: '100%', height: '100%' }}><BarChart3 color="#fff" /></div>} />
-        </>
+
+      {(all || filter === 1) && (
+        <div className="tiles">
+          <Link to="/liked" className="tile first"><Glyph icon={Heart} of="Heart" /><div style={{ minWidth: 0 }}><div className="title">Lagu yang Disukai</div><div className="sub">{liked.length} lagu</div></div></Link>
+          {all && (
+            <>
+              <Tile to="/downloads" icon={Download} title="Unduhan" sub={`${dls.length} lagu tanpa internet`} />
+              <Tile to="/history" icon={HistoryIcon} title="Riwayat putar" sub="Semua yang pernah didengar" />
+              <Tile to="/stats" icon={BarChart3} title="Rekap" sub="Menit dengar & artis teratas" />
+              <Tile to="/local" icon={HardDrive} title="Dari perangkat" sub="Putar berkas musik & video" />
+            </>
+          )}
+        </div>
       )}
-      {(filter === 0 || filter === 1) && (
+
+      {(all || filter === 1) && (
         <>
-          <button className="song-row" style={{ gridTemplateColumns: 'auto 1fr auto', width: '100%', textAlign: 'left' }} onClick={() => setSmartOpen(!smartOpen)}>
-            <div style={{ width: 56, height: 56, borderRadius: 8, background: 'color-mix(in srgb, var(--a) 25%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Sparkles color="var(--a)" /></div>
-            <div><div className="title">Playlist pintar</div><div className="sub">4 playlist yang tersusun sendiri</div></div>
-            {smartOpen ? <ChevronUp size={20} color="var(--muted)" /> : <ChevronDown size={20} color="var(--muted)" />}
-          </button>
-          {smartOpen && (Object.keys(SMART) as SmartKind[]).map((k) => {
-            const m = SMART[k];
-            return <Row key={k} to={`/smart/${k}`} title={m.title} sub={`Playlist pintar • ${m.sub}`} cover={<div style={{ ...grad(m.c[0], m.c[1]), width: '100%', height: '100%' }}><m.icon color="#fff" /></div>} />;
-          })}
+          <div className="h2">Playlist <button className="more" onClick={() => setCreating(true)}>Buat baru</button></div>
+          {loose.length > 0 ? <div className="grid-cards">{loose.map((p) => <PlaylistCard key={p.id} p={p} />)}</div>
+            : folders.size === 0 && <div className="sub">Belum ada playlist. Buat satu, lalu tambahkan lagu dari menu ⋮ di lagu mana pun.</div>}
           {[...folders.entries()].sort().map(([name, ps]) => (
             <div key={name}>
-              <button className="song-row" style={{ gridTemplateColumns: 'auto 1fr auto', width: '100%', textAlign: 'left' }} onClick={() => setOpen((o) => { const n = new Set(o); n.has(name) ? n.delete(name) : n.add(name); return n; })}>
-                <div style={{ width: 56, height: 56, borderRadius: 8, background: 'var(--card)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Folder /></div>
-                <div><div className="title">{name}</div><div className="sub">Folder • {ps.length} playlist</div></div>
-                {open.has(name) ? <ChevronUp size={20} color="var(--muted)" /> : <ChevronDown size={20} color="var(--muted)" />}
+              <button className="folder" aria-expanded={open.has(name)} onClick={() => setOpen((o) => { const n = new Set(o); if (n.has(name)) n.delete(name); else n.add(name); return n; })}>
+                <Folder size={20} /><div><div className="title ellipsis">{name}</div><div className="sub">{ps.length} playlist</div></div>
+                {open.has(name) ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
               </button>
-              {open.has(name) && ps.map((p) => <div key={p.id} style={{ paddingLeft: 24 }}><Row to={`/playlist/${p.id}`} title={p.name} sub={`Playlist • ${p.songs.length} lagu`} cover={<Artwork src={p.songs[0] ? art(p.songs[0]) : null} style={{ width: '100%', height: '100%' }} />} /></div>)}
+              {open.has(name) && <div className="grid-cards" style={{ marginTop: 16 }}>{ps.map((p) => <PlaylistCard key={p.id} p={p} />)}</div>}
             </div>
           ))}
-          {lists.filter((p) => !p.folder).map((p) => (
-            <Row key={p.id} to={`/playlist/${p.id}`} title={p.name} pinned={p.pinned} sub={`Playlist • ${p.songs.length} lagu`} cover={<Artwork src={p.songs[0] ? art(p.songs[0]) : null} style={{ width: '100%', height: '100%' }} />} />
-          ))}
+
+          <div className="h2">Tersusun sendiri</div>
+          <div className="tiles">{(Object.keys(SMART) as SmartKind[]).map((k) => <Tile key={k} to={`/smart/${k}`} icon={SMART[k].icon} title={SMART[k].title} sub={SMART[k].sub} />)}</div>
         </>
       )}
-      {(filter === 0 || filter === 2) && artists.length > 0 && (
+      {(all || filter === 2) && artists.length > 0 && (
         <>
           <div className="h2">Artis yang diikuti</div>
           <div className="grid-cards">{artists.map((a) => <Card key={a.id} to={`/artist/${a.id}`} image={a.thumbnail} title={a.name} sub="Artis" round />)}</div>
         </>
       )}
       {filter === 2 && !artists.length && <Empty icon={null} title="Belum mengikuti artis" sub="Buka halaman artis lalu ketuk Ikuti." />}
-      {filter === 3 && dls.map((d) => <Row key={d.id} to="/downloads" title={d.song.title} sub={d.song.artist} cover={<Artwork src={art(d.song)} style={{ width: '100%', height: '100%' }} />} />)}
+      {filter === 3 && (dls.length ? dls.map((d, i) => <SongRow key={d.id} song={d.song} onPlay={() => play(dls.map((x) => x.song), i, 'Unduhan')} />)
+        : <Empty icon={<Download size={40} />} title="Belum ada unduhan" sub="Pilih ⋮ → Unduh pada lagu supaya bisa didengar tanpa kuota." />)}
       {creating && <NameDialog title="Playlist baru" initial="" onClose={() => setCreating(false)} onSave={async (n) => { const p = await db.createPlaylist(n); setCreating(false); nav(`/playlist/${p.id}`); }} />}
     </div>
   );
@@ -137,7 +133,7 @@ export function Liked() {
   return (
     <Collection
       title="Lagu yang Disukai" kind="Playlist" songs={songs ?? []} from="Lagu yang Disukai" loading={!songs}
-      coverNode={<div style={{ ...grad('#4b2bd1', '#a78bfa'), width: '100%', height: '100%' }}><Heart size={72} fill="#fff" color="#fff" /></div>}
+      coverNode={<Glyph icon={Heart} of="Heart" />}
       actions={songs && songs.length > 0 && <DownloadAll songs={songs} />}
       empty={<Empty icon={<Heart size={40} />} title="Lagu yang kamu sukai ada di sini" sub="Ketuk ikon hati pada lagu untuk menyimpannya." />}
     />
@@ -151,7 +147,7 @@ export function Downloads() {
     <Collection
       title="Unduhan" kind="Offline" songs={(dls ?? []).map((d) => d.song)} from="Unduhan" loading={!dls}
       subtitle={`${(size / 1048576).toFixed(0)} MB • bisa diputar tanpa internet`}
-      coverNode={<div style={{ ...grad('#0fb57d', '#0d5e91'), width: '100%', height: '100%' }}><Download size={72} color="#fff" /></div>}
+      coverNode={<Glyph icon={Download} of="Download" />}
       rowExtra={(s) => <button className="icon-btn sm" aria-label="Hapus unduhan" onClick={(e) => { e.stopPropagation(); db.deleteDownload(s.id).then(() => toast('Unduhan dihapus')); }}><Trash2 size={16} /></button>}
       empty={<Empty icon={<Download size={40} />} title="Belum ada unduhan" sub="Pilih ⋮ → Unduh pada lagu supaya bisa didengar tanpa kuota. Unduhan tersimpan di browser ini." />}
     />
@@ -215,7 +211,7 @@ export function SmartPage() {
   return (
     <Collection
       title={m.title} kind="Playlist pintar" subtitle={m.sub} songs={songs ?? []} from={m.title} loading={!songs}
-      coverNode={<div style={{ ...grad(m.c[0], m.c[1]), width: '100%', height: '100%' }}><m.icon size={72} color="#fff" /></div>}
+      coverNode={<Glyph icon={m.icon} of={m.title} />}
       empty={<Empty icon={<Sparkles size={40} />} title="Belum ada lagu di sini" sub="Playlist ini terisi sendiri seiring kamu mendengarkan musik." />}
     />
   );
@@ -233,7 +229,7 @@ export function HistoryPage() {
   return (
     <Collection
       title="Riwayat putar" songs={songs} from="Riwayat" loading={!data}
-      coverNode={<div style={{ ...grad('#3A3A55', '#1E1E2C'), width: '100%', height: '100%' }}><HistoryIcon size={72} color="#fff" /></div>}
+      coverNode={<Glyph icon={HistoryIcon} of="HistoryIcon" />}
       rowExtra={(s, i) => (
         <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span className="sub">{fmt.format(data![i].at)}</span>

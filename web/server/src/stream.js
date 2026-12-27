@@ -2,6 +2,7 @@
 // yang memintanya, jadi browser tidak bisa memakainya langsung — server yang mengunduh & meneruskan.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import * as audius from './audius.js';
 import { drained } from './drain.js';
 import { yt } from './youtube.js';
 
@@ -35,7 +36,7 @@ async function withSlot(fn) {
  * meminta justru memperpanjangnya, jadi sesudah dua lagu berbeda ditolak semua permintaan baru ditahan dulu,
  * makin lama makin panjang. Lagu yang alamatnya masih tersimpan tetap diputar.
  */
-const BLOCK_STEPS = [20, 45, 90, 180, 300];
+const BLOCK_STEPS = [20, 60, 180, 600, 900];
 const block = { ids: new Set(), step: -1, until: 0 };
 function noteBlocked(id) {
   block.ids.add(id);
@@ -47,8 +48,25 @@ function noteBlocked(id) {
 function noteOk() { block.ids.clear(); block.step = -1; block.until = 0; }
 const blockedFor = () => Math.max(0, Math.ceil((block.until - Date.now()) / 1000));
 function blockedError(sec) {
-  return Object.assign(new Error('YouTube sedang membatasi server ini untuk sementara'), { blocked: true, status: 503, retryAfter: Math.max(3, sec) });
+  return Object.assign(new Error('YouTube sedang membatasi server ini untuk sementara'), { blocked: true, status: 503, retryAfter: Math.max(3, sec), long: block.step > 0 });
 }
+
+/**
+ * Jatah permintaan ke YouTube per jam untuk seluruh server. Alamat IP server yang terlalu rajin meminta akhirnya
+ * dikira bot. Hiasan (momen klip) berhenti jauh lebih dulu supaya sisanya untuk lagu yang benar-benar didengar.
+ */
+const PER_HOUR = { lagu: Number(process.env.RESOLVE_PER_HOUR || 180), hiasan: 60 };
+const asked = [];
+export function underBudget(kind = 'lagu', log = asked, now = Date.now()) {
+  return log.filter((t) => t > now - 3600_000).length < PER_HOUR[kind];
+}
+function noteAsked() {
+  asked.push(Date.now());
+  while (asked.length > PER_HOUR.lagu * 2 || asked[0] < Date.now() - 3600_000) asked.shift();
+}
+/** Boleh mengambil sesuatu yang sifatnya cuma hiasan sekarang? */
+export const calm = () => block.step < 0 && !waiting.length && underBudget('hiasan');
+
 /** Permintaan untuk lagu yang sama sedang diproses → tunggu hasil yang sama, jangan jalankan ulang. */
 const inflight = new Map();
 
@@ -58,12 +76,16 @@ const POT_URL = process.env.POT_PROVIDER_URL || ''; // mis. http://bgutil:4416
 
 /** Hanya untuk pengujian: ganti cara mengambil URL. */
 export function _setResolverForTest(fn) {
-  testResolver = fn;
+  _setEnginesForTest([['test', fn]]);
+}
+export function _setEnginesForTest(list) {
+  testEngines = list;
   cache.clear();
+  alts.clear();
   failures.clear();
   noteOk();
 }
-let testResolver = null;
+let testEngines = null;
 
 /** Status mesin pengambil audio, untuk halaman Pengaturan/diagnosa. */
 export function streamStatus() {
@@ -76,6 +98,8 @@ export function streamStatus() {
     jobs: running,
     waiting: waiting.length,
     blockedForSec: blockedFor(),
+    askedLastHour: asked.filter((t) => t > Date.now() - 3600_000).length,
+    fromAudius: alts.size,
     memoryMb: Math.round(process.memoryUsage().rss / 1048576),
   };
 }
@@ -85,14 +109,14 @@ export function streamStatus() {
  * memakai pemecah tantangan resmi yt-dlp dan PO Token.
  */
 const FAST_CLIENT = process.env.YTDLP_FAST_CLIENT ?? 'visionos';
-async function ytdlp(id) {
-  if (FAST_CLIENT) {
-    try { return await runYtdlp(id, FAST_CLIENT); } catch (e) { if (e.code === 'ENOENT' || failureKind(e.message) === 'gone') throw e; }
-  }
-  return runYtdlp(id);
-}
+const ENGINES = [
+  ...(FAST_CLIENT ? [['yt-dlp', (id) => withSlot(() => runYtdlp(id, FAST_CLIENT))]] : []),
+  ['yt-dlp', (id) => withSlot(() => runYtdlp(id))],
+  ['youtubei', (id) => viaYoutubei(id)],
+];
 
 function runYtdlp(id, client = '') {
+  noteAsked();
   return new Promise((resolve, reject) => {
     const args = [
       '-f', 'bestaudio[acodec=opus]/bestaudio[ext=m4a]/bestaudio',
@@ -101,7 +125,8 @@ function runYtdlp(id, client = '') {
     ];
     if (COOKIES && existsSync(COOKIES)) args.push('--cookies', COOKIES);
     if (POT_URL) args.push('--extractor-args', `youtubepot-bgutilhttp:base_url=${POT_URL}`);
-    if (client) args.push('--extractor-args', `youtube:player_client=${client}`);
+    // Daftar HLS tidak pernah dipakai (lihat formatsFromYtdlp); melewatinya menghemat satu permintaan per lagu.
+    args.push('--extractor-args', `youtube:skip=hls${client ? `;player_client=${client}` : ''}`);
     args.push(`https://www.youtube.com/watch?v=${id}`);
     const p = spawn(YTDLP, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
@@ -126,6 +151,13 @@ function runYtdlp(id, client = '') {
   });
 }
 
+/** Alamat berlaku sampai `expire`-nya (±6 jam); dipakai sampai 20 menit sebelumnya supaya tidak putus di tengah lagu. */
+export function expiryOf(entry, now = Date.now()) {
+  const ends = [...entry.audio, ...(entry.video || [])].map((f) => Number(/[?&]expire=(\d{10})/.exec(f.url)?.[1]) * 1000).filter(Boolean);
+  const until = ends.length ? Math.min(...ends) - 20 * 60_000 : now + 4 * 3600_000;
+  return Math.min(Math.max(until, now + 10 * 60_000), now + 6 * 3600_000);
+}
+
 const codecOf = (v) => (/^avc1/.test(v) ? 'avc1' : /^(vp9|vp09)/.test(v) ? 'vp9' : /^av01/.test(v) ? 'av01' : null);
 
 /** Format yt-dlp → daftar audio (terbaik dulu) & video tanpa suara (https langsung, bukan HLS). */
@@ -139,7 +171,7 @@ export function formatsFromYtdlp(j) {
       audio.push({ url: f.url, headers, mime: f.ext === 'm4a' ? 'audio/mp4' : 'audio/webm', abr: f.abr || f.tbr || 0, opus: f.acodec === 'opus' });
     } else if (hasV && !hasA && f.height) {
       const codec = codecOf(f.vcodec);
-      if (codec) video.push({ url: f.url, headers, mime: f.ext === 'webm' ? 'video/webm' : 'video/mp4', height: f.height, fps: f.fps || 30, codec, tbr: f.tbr || 0 });
+      if (codec) video.push({ url: f.url, headers, mime: f.ext === 'webm' ? 'video/webm' : 'video/mp4', width: f.width || 0, height: f.height, fps: f.fps || 30, codec, tbr: f.tbr || 0 });
     }
   }
   // Terbaik dulu. Opus ±25% lebih efisien dari AAC, jadi pada bitrate mirip opus yang menang.
@@ -175,7 +207,14 @@ export function metaFromYtdlp(j) {
     subscribers: j.channel_follower_count ?? null,
     uploadDate: j.upload_date || null,
     language: j.language || null,
+    views: j.view_count ?? null,
+    channel: j.channel || j.uploader || null,
+    album: j.album || null,
+    released: j.release_date || (j.release_year ? String(j.release_year) : null),
     chapters: (j.chapters || []).map((c) => ({ start: c.start_time, title: c.title })).slice(0, 100),
+    duration: j.duration || 0,
+    // Peta "paling sering diulang" dari YouTube: 100 angka 0–100 sepanjang video.
+    heat: (j.heatmap || []).slice(0, 100).map((h) => Math.round((h.value || 0) * 100)),
     captions: captions.slice(0, 20),
   };
 }
@@ -247,7 +286,30 @@ async function viaYoutubei(id) {
  * URL audio & video untuk [id] (di-cache ±4 jam; URL YouTube berlaku ±6 jam). `fresh` = ambil ulang;
  * `stale` = entri yang ditolak YouTube: kalau permintaan lain sudah menggantinya, pakai yang baru itu.
  */
-export async function resolve(id, fresh = false, stale = null) {
+export async function resolve(id, fresh = false, stale = null, hint = null) {
+  if (audius.isAudius(id)) return audius.entryOf(id);
+  const key = hint && `${id}|${hint.title}|${hint.artist}|${hint.duration}`;
+  const alt = key && alts.get(key);
+  if (alt && alt !== stale && alt.expires > Date.now()) return alt;
+  try {
+    return stale?.via ? await fromYoutube(id) : await fromYoutube(id, fresh, stale);
+  } catch (e) {
+    const same = hint?.title && (await audius.match(hint));
+    if (!same) throw e;
+    const entry = audius.entryOf(same.id);
+    alts.delete(key);
+    alts.set(key, entry);
+    if (alts.size > 300) alts.delete(alts.keys().next().value);
+    return entry;
+  }
+}
+/**
+ * id YouTube + keterangannya → versi Audius, dipertahankan sejam supaya berkasnya tidak berganti di tengah lagu.
+ * Keterangan ikut jadi kunci: judul palsu dari satu orang tidak mengganti lagu yang didengar orang lain.
+ */
+const alts = new Map();
+
+async function fromYoutube(id, fresh = false, stale = null) {
   const c = cache.get(id);
   if (c && c.expires > Date.now() && (!fresh || (stale && c !== stale))) return c;
   if (inflight.has(id)) return inflight.get(id);
@@ -255,6 +317,7 @@ export async function resolve(id, fresh = false, stale = null) {
   if (!fresh && f && f.until > Date.now()) throw f.err;
   const held = blockedFor();
   if (!fresh && held) throw blockedError(held);
+  if (!underBudget()) throw Object.assign(new Error('Server sedang ramai, coba lagi sebentar'), { busy: true, status: 503, retryAfter: 60 });
   const p = resolveNow(id).finally(() => inflight.delete(id));
   inflight.set(id, p);
   return p;
@@ -274,20 +337,25 @@ const REMEMBER_MS = { gone: 3600_000, blocked: 15_000, error: 15_000 };
 
 async function resolveNow(id) {
   const errors = [];
-  const engines = testResolver ? [['test', testResolver]] : [['yt-dlp', (x) => withSlot(() => ytdlp(x))], ['youtubei', viaYoutubei]];
-  for (const [name, fn] of engines) {
+  // Jenis kegagalannya menurut mesin utama; pesan youtubei sering umum ("Streaming data not available").
+  let kind = 'error';
+  const known = block.step >= 0;
+  for (const [name, fn] of testEngines ?? ENGINES) {
+    // Sudah ditolak sebagai bot: mengulang lewat jalan lain cuma memperpanjang penolakannya.
+    if (kind === 'blocked' && (known || name !== 'yt-dlp')) break;
+    if (kind === 'gone' && name === 'yt-dlp') continue;
     try {
       let r = await fn(id);
       if (r.url) r = { audio: [{ abr: 0, ...r }], video: [] }; // bentuk lama (pengujian)
       lastEngine = name;
-      const entry = { ...r, expires: Date.now() + 4 * 3600_000 };
+      const entry = { ...r, expires: expiryOf(r) };
       cache.delete(id);
       cache.set(id, entry);
-      // RAM VPS kecil: maksimal 300 lagu terakhir (±3 KB per lagu); yang kedaluwarsa dibuang.
-      if (cache.size > 300) {
+      // Maksimal 600 lagu terakhir (±40 KB per lagu); yang kedaluwarsa dibuang.
+      if (cache.size > 600) {
         const now = Date.now();
         for (const [k, v] of cache) if (v.expires < now) cache.delete(k);
-        while (cache.size > 300) cache.delete(cache.keys().next().value);
+        while (cache.size > 600) cache.delete(cache.keys().next().value);
       }
       failures.delete(id);
       noteOk();
@@ -295,11 +363,10 @@ async function resolveNow(id) {
     } catch (e) {
       if (e.busy) throw e; // server ramai: bukan salah lagunya, jangan diingat sebagai kegagalan
       errors.push(e.message);
+      if (name !== 'youtubei') kind = failureKind(e.message);
     }
   }
   const err = new Error(errors.join(' | '));
-  // Mesin utama (yt-dlp) didahulukan: pesan cadangannya sering umum ("Streaming data not available").
-  const kind = failureKind(errors[0] || '');
   err.blocked = kind === 'blocked';
   err.kind = kind;
   if (kind === 'gone') err.status = 404;
@@ -325,7 +392,8 @@ export function parseRange(h) {
 /**
  * Teruskan audio/video [id] ke [res], mendukung Range (seek). Isinya diambil per potongan; kalau YouTube
  * memutus di tengah atau alamatnya kedaluwarsa, pengambilan dilanjutkan dari byte terakhir, jadi pendengar
- * tidak merasakan putusnya. `want` = { kind: 'audio', quality } atau { kind: 'video', height, codecs }.
+ * tidak merasakan putusnya. `want` = { kind: 'audio', quality, hint } atau { kind: 'video', height, codecs };
+ * hint = { title, artist, duration } untuk mencari lagu yang sama di sumber lain kalau YouTube menolak.
  */
 export async function proxy(id, req, res, want = { kind: 'audio' }) {
   let gone = false;
@@ -337,7 +405,7 @@ export async function proxy(id, req, res, want = { kind: 'audio' }) {
   let total = null, stale = null, all = null, started = false, fails = 0;
 
   while (!gone) {
-    if (!all || stale) all = await resolve(id, !!stale, stale);
+    if (!all || stale) all = await resolve(id, !!stale, stale, want.hint);
     if (gone) return;
     const entry = want.kind === 'video' ? pickVideo(all, want.height, want.codecs) : pickAudio(all, want.quality, want.m4a);
     if (!entry) { if (started) res.destroy(); else res.status(404).json({ error: 'Video tidak tersedia untuk lagu ini', kind: 'gone' }); return; }
@@ -353,7 +421,7 @@ export async function proxy(id, req, res, want = { kind: 'audio' }) {
       if (up.status === 403 || up.status === 410) {
         if (cache.get(id) === all) cache.delete(id);
         up.body?.cancel().catch(() => {});
-        problem = Object.assign(new Error(`YouTube menolak alamat lagu (HTTP ${up.status})`), { expired: true });
+        problem = Object.assign(new Error(`Alamat lagu ditolak (HTTP ${up.status})`), { expired: true });
       } else if (!up.ok) {
         // Kegagalan jangan disimpan browser: lagunya bisa langsung dicoba lagi.
         up.body?.cancel().catch(() => {});

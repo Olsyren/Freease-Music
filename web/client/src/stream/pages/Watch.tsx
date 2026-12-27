@@ -28,7 +28,7 @@ export default function Watch() {
       <div className="page watch-page">
         {error && !loading ? (
           <><button className="btn sm" style={{ margin: '12px 0' }} onClick={() => nav(-1)}><ChevronLeft size={16} />Kembali</button><Failed error={error} retry={retry} /></>
-        ) : <div className="watch"><div className="sw-main"><div className="vplayer vload"><div className="vwait"><div className="spinner" style={{ width: 44, height: 44 }} /><span>Membuka server video…</span></div></div></div></div>}
+        ) : <div className="watch"><div className="sw-main"><div className="vplayer on-media vload"><div className="vwait"><div className="spinner" style={{ width: 44, height: 44 }} /><span>Membuka server video…</span></div></div></div></div>}
       </div>
     );
   }
@@ -41,7 +41,7 @@ export default function Watch() {
           <div className="winfo">
             {ep.anime && <Link to={routes.anime(ep.anime.id)} className="poster" style={{ width: 56 }}><Img src={ep.anime.cover} /></Link>}
             <div className="info" style={{ minWidth: 0, flex: 1 }}>
-              <Link to={ep.anime ? routes.anime(ep.anime.id) : '#'} className="title ellipsis">{ep.anime?.title}</Link>
+              <Link to={ep.anime ? routes.anime(ep.anime.id) : '#'} className="title" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{ep.anime?.title}</Link>
               <div className="sub">Episode {ep.number}{ep.anime?.status ? ` · ${ep.anime.status}` : ''}{ep.anime?.source ? ` · ${ep.anime.source}` : ''}</div>
             </div>
             {ep.anime && <FavButton kind="anime" id={ep.anime.id} title={ep.anime.title} cover={ep.anime.cover} />}

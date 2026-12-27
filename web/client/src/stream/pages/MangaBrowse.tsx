@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { fs, routes, type Manga } from '../api';
-import { Failed, GridSkeleton, PosterCard, useLoad, useTitle } from '../ui';
+import { Failed, GridSkeleton, PosterCard, Sel, useLoad, useTitle } from '../ui';
 
 const SOURCES = [
   { key: 'km', name: 'Komiku', lang: 'ID', order: true, type: true },
@@ -36,18 +36,16 @@ export default function MangaBrowse() {
   return (
     <div className="page">
       <div className="h1">Komik</div>
-      <form style={{ position: 'relative', marginBottom: 12 }} onSubmit={(e) => { e.preventDefault(); if (term.trim()) nav(`/stream/cari?q=${encodeURIComponent(term.trim())}&tab=manga`); }}>
-        <input className="field" placeholder="Cari manga, manhwa, manhua…" value={term} onChange={(e) => setTerm(e.target.value)} aria-label="Cari komik" style={{ paddingRight: 48 }} />
+      <form className="search-box" onSubmit={(e) => { e.preventDefault(); if (term.trim()) nav(`/stream/cari?q=${encodeURIComponent(term.trim())}&tab=manga`); }}>
+        <Search size={20} />
+        <input className="field" style={{ paddingRight: 60 }} placeholder="Judul manga, manhwa, manhua" value={term} onChange={(e) => setTerm(e.target.value)} aria-label="Cari komik" enterKeyHint="search" />
         <button className="search-go" aria-label="Cari"><Search size={18} /></button>
       </form>
-      <div className="chips">{SOURCES.map((s) => <button key={s.key} className={`chip ${s.key === src.key ? 'on' : ''}`} onClick={() => { const n = new URLSearchParams(); n.set('src', s.key); setSp(n, { replace: true }); }}>{s.name} <span style={{ opacity: .55, fontSize: 11, marginLeft: 4 }}>{s.lang}</span></button>)}</div>
-      {(src.order || src.type) && (
-        <div className="chips">
-          {src.order && (['popular', 'latest'] as const).map((o) => <button key={o} className={`chip ${order === o ? 'on' : ''}`} onClick={() => set('order', o === 'popular' ? '' : o)}>{o === 'popular' ? 'Populer' : 'Baru update'}</button>)}
-          {src.order && src.type && <span style={{ width: 1, background: 'var(--line)', flex: 'none' }} />}
-          {src.type && TYPES.map(([v, l]) => <button key={v} className={`chip ${type === v ? 'on' : ''}`} onClick={() => set('type', v)}>{l}</button>)}
-        </div>
-      )}
+      <div className="filters">
+        <Sel title="Sumber" plain value={src.key} onChange={(v) => setSp(new URLSearchParams({ src: v }), { replace: true })} items={SOURCES.map((s): [string, string] => [s.key, `${s.name} (${s.lang})`])} />
+        {src.order && <Sel title="Urutan" plain value={order} onChange={(v) => set('order', v === 'popular' ? '' : v)} items={[['popular', 'Populer'], ['latest', 'Baru diperbarui']]} />}
+        {src.type && <Sel title="Jenis" value={type} onChange={(v) => set('type', v)} items={TYPES.map(([v, l]): [string, string] => [v, v ? l : 'Semua jenis'])} />}
+      </div>
       {res.error && !items.length ? <Failed error={res.error} retry={res.retry} /> : (
         <>
           <div className="grid-posters">

@@ -15,10 +15,10 @@ export default defineConfig({
       manifest: {
         name: 'Freease',
         short_name: 'Freease',
-        description: 'Musik, anime, manga, manhwa & manhua tanpa iklan — lirik, karaoke, asisten suara, Freease Stream.',
+        description: 'Musik, video, anime, donghua, dan komik tanpa iklan.',
         lang: 'id',
-        theme_color: '#0A0A10',
-        background_color: '#0A0A10',
+        theme_color: '#071320',
+        background_color: '#071320',
         display: 'standalone',
         start_url: '/',
         icons: [
@@ -33,8 +33,14 @@ export default defineConfig({
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/voice\//],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Huruf isi ikut disimpan di awal; huruf judul tema lain diambil saat temanya dipakai, lalu tersimpan.
+        globPatterns: ['**/*.{js,css,html,svg,png}', '**/plus-jakarta-sans-latin-wght-normal-*.woff2', '**/mona-sans-latin-wdth-normal-*.woff2'],
         runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.endsWith('.woff2'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'huruf', expiration: { maxEntries: 40 } },
+          },
           {
             urlPattern: ({ url }) => url.hostname.endsWith('ytimg.com') || url.hostname.endsWith('ggpht.com') || url.hostname.endsWith('googleusercontent.com'),
             handler: 'CacheFirst',

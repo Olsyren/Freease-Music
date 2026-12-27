@@ -31,7 +31,7 @@ export function Collection({
       <div className={`hero ${round ? 'round' : ''}`}>
         <div className="cover">{coverNode ?? <Artwork src={cover} round={round} />}</div>
         <div className="info">
-          {kind && <div className="sub" style={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, fontSize: 12 }}>{kind}</div>}
+          {kind && <div className="sub kind">{kind}</div>}
           <h1>{title}</h1>
           <div className="sub">
             {subtitle}

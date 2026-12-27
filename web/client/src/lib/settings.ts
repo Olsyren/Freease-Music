@@ -2,18 +2,36 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+export type ThemeId = 'kaca' | 'langit' | 'galaksi' | 'nusantara' | 'piringan' | 'hening';
+
+/** Warna aksen pilihan; -1 = bawaan tema, -2 = mengikuti sampul lagu. */
 export const ACCENTS = [
-  { name: 'Aurora', a: '#8B5CF6', b: '#EC4899' },
-  { name: 'Mint', a: '#10D9A0', b: '#22B8EE' },
-  { name: 'Sunset', a: '#FF8A3D', b: '#FF3D71' },
-  { name: 'Ocean', a: '#3B82F6', b: '#06D6E0' },
-  { name: 'Lime', a: '#A3E635', b: '#22C55E' },
-  { name: 'Rose', a: '#F43F5E', b: '#F59E0B' },
+  { name: 'Es', a: '#8FD3FF' },
+  { name: 'Mint', a: '#5FE0B7' },
+  { name: 'Kunyit', a: '#F2B93B' },
+  { name: 'Terakota', a: '#EE7B52' },
+  { name: 'Jambu', a: '#F5809B' },
+  { name: 'Pucuk', a: '#A7D35A' },
+  { name: 'Nila', a: '#8EA2FF' },
 ];
+export const ACCENT_THEME = -1;
+export const ACCENT_COVER = -2;
 
 export interface Settings {
+  theme: ThemeId;
+  /** Waktu untuk tema Langit; 'auto' = mengikuti jam. */
+  skyMood: 'auto' | 'pagi' | 'siang' | 'sore' | 'malam';
   accent: number;
-  amoled: boolean;
+  /** Kaca buram & latar bergerak: 'auto' = penuh kecuali di TV dan HP bermemori kecil. */
+  effects: 'auto' | 'full' | 'lite';
+  /** Potongan klip lagu sebagai latar layar pemutar. */
+  momentBg: boolean;
+  /** Gelembung lirik yang bisa digeser di atas semua halaman. */
+  bubble: boolean;
+  /** Letak lirik melayang (bagian dari ukuran layar); null = belum pernah digeser. */
+  bubbleAt: { x: number; y: number } | null;
+  /** Buka jendela mini sendiri saat Freease ditinggal (kalau browsernya bisa). */
+  autoMini: boolean;
   autoplay: boolean;
   eqEnabled: boolean;
   eqBands: number[]; // dB untuk 10 band
@@ -23,7 +41,7 @@ export interface Settings {
   wakeWord: boolean;
   showLyricsCard: boolean;
   /** Sumber pencarian: YouTube Music (lagu, artis, album) atau YouTube biasa (semua video, kanal). */
-  searchSource: 'music' | 'youtube';
+  searchSource: 'music' | 'youtube' | 'audius';
   /** Subtitle video: '' = mati, 'id' = Indonesia (diterjemahkan bila perlu), 'orig' = bahasa asli. */
   subtitleLang: '' | 'id' | 'orig';
   subtitleSize: number; // 80..160 (%)
@@ -35,6 +53,8 @@ export interface Settings {
   videoMode: boolean;
   /** Tinggi video maksimal; 0 = otomatis sesuai layar & koneksi. */
   videoQuality: number;
+  /** Saat YouTube menolak server: tanya dulu, pakai pemutar resmi YouTube (bisa ada iklan), atau lewati lagunya. */
+  ytPlayer: 'ask' | 'on' | 'off';
   /** 'high' = audio terbaik (±130–160 kbps opus), 'low' = hemat data (±50 kbps). */
   audioQuality: 'high' | 'low';
   /** Baris lirik tampil di notifikasi media & layar kunci (menggantikan nama artis). */
@@ -67,11 +87,25 @@ export const EQ_PRESETS: Record<string, number[]> = {
   'Malam (pelan)': [2, 1, 0, -1, -2, -2, -1, -2, -3, -4],
 };
 
+/** Pengaturan versi 2 (cuma warna + AMOLED) → tema. */
+export function upgradeSettings(old: Record<string, unknown> | null | undefined): Record<string, unknown> {
+  const { amoled, accent, ...rest } = old ?? {};
+  // Aurora (bawaan lama) menjadi warna bawaan tema; yang lain dipetakan ke warna terdekat.
+  const near = [ACCENT_THEME, 1, 3, 0, 5, 4];
+  return { ...rest, theme: rest.theme ?? (amoled ? 'hening' : 'kaca'), accent: typeof accent === 'number' ? near[accent] ?? ACCENT_THEME : ACCENT_THEME };
+}
+
 export const useSettings = create<Settings>()(
   persist(
     (set) => ({
-      accent: 0,
-      amoled: false,
+      theme: 'kaca',
+      skyMood: 'auto',
+      accent: ACCENT_THEME,
+      effects: 'auto',
+      momentBg: true,
+      bubble: false,
+      bubbleAt: null,
+      autoMini: true,
       autoplay: true,
       eqEnabled: false,
       eqBands: EQ_PRESETS.Datar,
@@ -88,6 +122,7 @@ export const useSettings = create<Settings>()(
       lyricsTranslate: false,
       videoMode: false,
       videoQuality: 0,
+      ytPlayer: 'ask',
       audioQuality: 'high',
       navMode: 'auto',
       fadePlayPause: true,
@@ -98,6 +133,6 @@ export const useSettings = create<Settings>()(
       romanizeLyrics: true,
       set: (p) => set(p),
     }),
-    { name: 'freease-settings' },
+    { name: 'freease-settings', version: 3, migrate: (old) => upgradeSettings(old as Record<string, unknown>) as unknown as Settings },
   ),
 );

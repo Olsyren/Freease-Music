@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Languages, Minus, Plus, RotateCcw } from 'lucide-react';
+import { ChevronDown, Languages, Minus, Plus, RotateCcw } from 'lucide-react';
 import { api } from '../lib/api';
 import * as db from '../lib/db';
 import { useSettings } from '../lib/settings';
@@ -29,7 +29,8 @@ export function useLyrics(song: Song | null) {
   return state;
 }
 
-export function LyricsView({ song, compact }: { song: Song; compact?: boolean }) {
+/** `glance`: jendela kecil di layar pemutar HP yang bergulir sendiri; gerakan jari tetap menggulir halamannya. */
+export function LyricsView({ song, compact, glance }: { song: Song; compact?: boolean; glance?: boolean }) {
   const { data, loading } = useLyrics(song);
   const karaoke = usePlayer((s) => s.karaoke);
   const lines = useMemo(() => (data?.synced ? parseLrc(data.synced) : []), [data?.synced]);
@@ -46,15 +47,16 @@ export function LyricsView({ song, compact }: { song: Song; compact?: boolean })
   useEffect(() => {
     if (active < 0 || !box.current || Date.now() - userScroll.current < 4000) return;
     const el = box.current.querySelector<HTMLElement>(`[data-i="${active}"]`);
-    if (el) box.current.scrollTo({ top: el.offsetTop - box.current.clientHeight * (compact ? 0.3 : 0.38), behavior: 'smooth' });
-  }, [active, compact]);
+    if (el) box.current.scrollTo({ top: el.offsetTop - box.current.clientHeight * (compact || glance ? 0.28 : 0.36), behavior: 'smooth' });
+  }, [active, compact, glance]);
 
-  if (loading) return <div className="lyrics"><div className="spinner" style={{ margin: '30px auto' }} /></div>;
-  if (!data || (!data.synced && !data.plain)) return <div className="lyrics"><div className="plain" style={{ color: 'var(--muted)' }}>Lirik belum tersedia untuk lagu ini.</div></div>;
-  if (!lines.length) return <div className="lyrics"><div className="plain">{data.plain}</div><div className="sub" style={{ marginTop: 18 }}>Sumber: {data.source}</div></div>;
+  const kind = glance ? 'lyrics glance' : 'lyrics';
+  if (loading) return <div className={`${kind} short`}><div className="spinner" style={{ margin: '30px auto' }} /></div>;
+  if (!data || (!data.synced && !data.plain)) return <div className={`${kind} short`}><div className="plain none">Lirik belum tersedia untuk lagu ini.</div></div>;
+  if (!lines.length) return <div className={kind}><div className="plain">{data.plain}</div><div className="sub" style={{ marginTop: 18 }}>Sumber: {data.source}</div></div>;
   return (
     <div
-      className={`lyrics ${karaoke ? 'karaoke' : ''}`}
+      className={`${kind} ${karaoke ? 'karaoke' : ''}`}
       ref={box}
       onWheel={() => (userScroll.current = Date.now())}
       onTouchMove={() => (userScroll.current = Date.now())}
@@ -66,30 +68,39 @@ export function LyricsView({ song, compact }: { song: Song; compact?: boolean })
           {tr.lines?.[i] && <span className="tr">{tr.lines[i]}</span>}
         </p>
       ))}
-      <div className="lyr-sync" onClick={(e) => e.stopPropagation()}>
+      {!glance && <div className="lyr-sync" onClick={(e) => e.stopPropagation()}>
         <button className={`chip ${trOn ? 'on' : ''}`} onClick={() => setSettings({ lyricsTranslate: !trOn })}>
           <Languages size={15} style={{ verticalAlign: -3, marginRight: 6 }} />
           {tr.loading ? 'Menerjemahkan…' : tr.same ? 'Lirik sudah berbahasa Indonesia' : 'Terjemahan Indonesia'}
         </button>
-      </div>
-      <LyricsSync id={song.id} offset={offset} diff={data.durationDiff ?? 0} source={data.source} />
+      </div>}
+      {!glance && <LyricsSync id={song.id} offset={offset} diff={data.durationDiff ?? 0} source={data.source} />}
     </div>
   );
 }
 
-/** Kartu lirik kecil di layar pemutar HP: baris yang sedang dinyanyikan dan baris berikutnya. */
-export function LyricsCard({ song, onOpen }: { song: Song; onOpen: () => void }) {
+/** Baris yang sedang dinyanyikan dan berikutnya. `null` = tidak ada lirik berwaktu. */
+export function useLiveLines(song: Song | null, every = 300): { now: string; next: string } | null {
   const { data } = useLyrics(song);
   const lines = useMemo(() => (data?.synced ? parseLrc(data.synced) : []), [data?.synced]);
-  const pos = usePosition(300);
-  const offset = useLyricsOffset((o) => o.map[song.id] ?? 0);
+  const pos = usePosition(every);
+  const offset = useLyricsOffset((o) => (song ? o.map[song.id] ?? 0 : 0));
   if (!lines.length) return null;
   const at = lineAt(lines, pos - offset);
-  const text = (i: number) => (lines[i]?.text && lines[i].text !== '♪' ? lines[i].text : '• • •');
+  const text = (i: number) => (!lines[i] ? '' : lines[i].text && lines[i].text !== '♪' ? lines[i].text : '• • •');
+  return at < 0 ? { now: '• • •', next: text(0) } : { now: text(at), next: text(at + 1) };
+}
+
+/** Kartu di dasar panggung: cuplikan lirik, sekaligus petunjuk bahwa layarnya bisa digulir. */
+export function LyricsPeek({ song, onOpen }: { song: Song; onOpen: () => void }) {
+  const live = useLiveLines(song);
   return (
-    <button className="np-lyric np-tabs-mobile" aria-label="Buka lirik" onClick={onOpen}>
-      <b className="ellipsis">{text(Math.max(0, at))}</b>
-      <span className="ellipsis">{at + 1 < lines.length ? text(Math.max(0, at) + 1) : ''}</span>
+    <button className="np-peek" aria-label="Gulir ke lirik dan info lagu" onClick={onOpen}>
+      <span style={{ minWidth: 0 }}>
+        <b className="ellipsis">{live ? live.now : 'Lirik & tentang lagu ini'}</b>
+        {live && <small className="ellipsis">{live.next}</small>}
+      </span>
+      <ChevronDown size={20} />
     </button>
   );
 }

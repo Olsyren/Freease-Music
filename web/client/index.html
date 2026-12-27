@@ -1,19 +1,26 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-theme="kaca" data-scheme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0A0A10" />
+    <meta name="theme-color" content="#071320" />
     <meta name="description" content="Freease — musik tanpa iklan (lirik berwaktu, karaoke, asisten suara) dan Freease Stream: nonton anime sub Indonesia, baca manga, manhwa, manhua." />
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <title>Freease</title>
     <meta name="author" content="Olsyren" />
     <link rel="author" href="https://github.com/Olsyren" />
     <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Freease", "url": "https://freease.cloud/", "applicationCategory": "MultimediaApplication", "inLanguage": "id", "author": {"@type": "Person", "name": "Olsyren", "url": "https://github.com/Olsyren", "sameAs": ["https://github.com/Olsyren", "https://jrg-lang.org"]}}</script>
+    <script>
+      try {
+        var o = JSON.parse(localStorage.getItem('freease-settings') || '{}'), t = (o.state || {}), h = new Date().getHours();
+        var th = t.theme || (t.amoled ? 'hening' : 'kaca'), m = t.skyMood && t.skyMood !== 'auto' ? t.skyMood : h >= 5 && h < 9 ? 'pagi' : h >= 9 && h < 16 ? 'siang' : h >= 16 && h < 19 ? 'sore' : 'malam';
+        var d = document.documentElement;
+        d.setAttribute('data-theme', th);
+        if (th === 'langit') d.setAttribute('data-mood', m);
+        d.setAttribute('data-scheme', th === 'piringan' || (th === 'langit' && (m === 'pagi' || m === 'siang')) ? 'light' : 'dark');
+      } catch (e) { /* bawaan */ }
+    </script>
   </head>
   <body>
     <div id="root"></div>

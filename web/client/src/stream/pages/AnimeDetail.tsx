@@ -1,7 +1,7 @@
 // Detail anime: info, sinopsis, genre, daftar episode (tanda sudah ditonton & posisi), lanjutkan menonton.
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDownUp, Download, Play, Share2, Star } from 'lucide-react';
+import { ChevronLeft, ArrowDownUp, Download, Play, Share2, Star } from 'lucide-react';
 import { toast } from '../../lib/toast';
 import { fs, routes } from '../api';
 import { progressOf, seenOf, useStore } from '../store';
@@ -57,15 +57,19 @@ export default function AnimeDetail() {
   return (
     <div className="page" style={{ position: 'relative', isolation: 'isolate' }}>
       <div className="hero-bg" style={{ backgroundImage: a.cover ? `url("${a.banner || a.cover}")` : undefined }} />
+      <div className="d-top">
+        <button className="icon-btn" aria-label="Kembali" onClick={() => (history.state?.idx > 0 ? nav(-1) : nav('/stream'))}><ChevronLeft size={24} /></button>
+        <button className="icon-btn" aria-label="Bagikan" onClick={() => void share(a.title)}><Share2 size={20} /></button>
+      </div>
       <div className="dhead">
         <div className="poster"><Img src={a.cover} /></div>
         <div className="info">
-          <div className="sub" style={{ fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase', fontSize: 12 }}>{a.type === 'Donghua' ? 'Donghua' : `Anime${a.type ? ` · ${a.type}` : ''}`}</div>
+          <div className="sub">{a.type === 'Donghua' ? 'Donghua' : `Anime${a.type ? ` · ${a.type}` : ''}`}</div>
           <h1>{a.title}</h1>
           {a.altTitles && <div className="alt">{a.altTitles}</div>}
           <div className="meta-row">
-            {a.status && <span className={`pill ${a.status === 'Ongoing' ? 'grad' : ''}`}>{a.status}</span>}
-            {a.rating && <span className="pill"><Star size={12} fill="currentColor" />{a.rating}</span>}
+            {a.status && <span className={`tag ${a.status === 'Ongoing' ? 'hot' : ''}`}>{a.status}</span>}
+            {a.rating && <span className="tag"><Star size={12} fill="currentColor" />{a.rating}</span>}
             {a.year && <span>{a.year}</span>}
             {a.studio && <span className="dot">{a.studio}</span>}
             <span className="dot">{a.episodes.length} episode</span>

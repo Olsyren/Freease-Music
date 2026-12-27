@@ -2,7 +2,7 @@
 // oleh pembuatnya, plus bagian non-musik di video musik — supaya yang diputar benar-benar bersih dari iklan. Data diambil langsung oleh browser dari sponsor.ajay.app (tidak lewat VPS). Hanya 4 huruf
 // awal hash id video yang dikirim, jadi layanan itu tidak tahu persis video yang ditonton.
 import { toast } from '../lib/toast';
-import { isLocalFile } from '../lib/types';
+import { isAudius, isLocalFile } from '../lib/types';
 import { currentSong, media, seek, usePlayer } from './player';
 
 type Seg = { s: number; e: number; cat: string };
@@ -25,7 +25,7 @@ async function load() {
   segs = [];
   forId = '';
   skipped.clear();
-  if (!s || isLocalFile(s.id) || !crypto?.subtle) return;
+  if (!s || isLocalFile(s.id) || isAudius(s.id) || !crypto?.subtle) return;
   const id = s.id;
   forId = id;
   const cats = s.yt ? ['sponsor', 'selfpromo', 'interaction'] : ['sponsor', 'selfpromo', 'interaction', 'music_offtopic'];

@@ -5,7 +5,7 @@ import { create } from 'zustand';
 import { api } from '../lib/api';
 import { useSettings } from '../lib/settings';
 import { toast } from '../lib/toast';
-import { isLocalFile } from '../lib/types';
+import { isAudius, isLocalFile } from '../lib/types';
 import { currentSong, localVideoUrl, media, usePlayer, videoHost } from './player';
 
 export const useVideo = create<{ active: boolean; ready: boolean; height: number; heights: number[] }>(() => ({
@@ -45,7 +45,7 @@ let retryTimer = 0;
 function wanted(): boolean {
   const s = currentSong();
   if (localVideoUrl()) return failedFor !== s?.id;
-  return !!s && useSettings.getState().videoMode && usePlayer.getState().mode === 'stream' && !isLocalFile(s.id) && failedFor !== s.id;
+  return !!s && useSettings.getState().videoMode && usePlayer.getState().mode === 'stream' && !isLocalFile(s.id) && !isAudius(s.id) && failedFor !== s.id;
 }
 
 function stop() {
@@ -62,7 +62,12 @@ function stop() {
 
 export function syncVideo() {
   const s = currentSong();
-  if (!s || !wanted()) { stop(); return; }
+  if (!s || !wanted()) {
+    stop();
+    // Pemutar resmi harus selalu terlihat, jadi menempati tempat video.
+    if (usePlayer.getState().mode === 'official') useVideo.setState({ active: true, ready: true, height: 0, heights: [] });
+    return;
+  }
   const h = targetHeight();
   const local = localVideoUrl();
   const url = local ?? api.videoUrl(s.id, h, CODECS);
@@ -127,6 +132,18 @@ usePlayer.subscribe((s, p) => {
   // Bukan `queue`: antrean yang bertambah (radio) tidak boleh mengganggu video yang sedang jalan.
   if (s.loadSeq !== p.loadSeq) { failedFor = ''; retries = 0; }
   if (s.loadSeq !== p.loadSeq || s.srcSeq !== p.srcSeq) syncVideo();
+});
+/**
+ * Video YouTube yang tiba gilirannya di antrean lagu tampil sebagai video; sesudahnya lagu kembali hanya audio.
+ * Pilihan "Hanya audio" selagi videonya jalan tetap dihormati.
+ */
+let borrowed = false;
+usePlayer.subscribe((s, p) => {
+  const was = p.queue[p.index], now = s.queue[s.index];
+  if (!was || !now || !was.yt === !now.yt) return;
+  const on = useSettings.getState().videoMode;
+  if (now.yt && !on) { borrowed = true; setVideoMode(true); }
+  else if (!now.yt && borrowed) { borrowed = false; if (on) setVideoMode(false); }
 });
 useSettings.subscribe((s, p) => {
   if (s.videoMode !== p.videoMode || s.videoQuality !== p.videoQuality) syncVideo();

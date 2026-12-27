@@ -36,8 +36,10 @@ aplikasi.
 
 ## Soal iklan
 
-Freease nggak pernah pakai player YouTube resmi. Lagu dan video diambil sebagai berkas mentah lewat server, jadi
-iklan yang biasanya disisipkan player-nya nggak pernah ikut.
+Lagu dan video diambil sebagai berkas mentah lewat server, jadi iklan yang biasanya disisipkan player YouTube nggak
+ikut. Pengecualiannya cuma satu: kalau YouTube lagi nolak servernya dan lagunya nggak ada di Audius, kamu ditanya mau
+diputar lewat pemutar resmi YouTube atau dilewati aja. Pemutar itu pakai koneksi kamu sendiri dan kadang ada iklannya.
+Pilihannya bisa diganti di Pengaturan.
 
 Di Freease Stream, server video dari situs lain juga dibuka jadi berkas video biasa lalu diputar pakai pemutar
 Freease. Ada beberapa server yang cuma bisa diputar lewat pemutar mereka sendiri. Server kayak gitu cuma dipakai
@@ -45,8 +47,8 @@ kalau server lain gagal, dan selalu dikunci pakai sandbox: jendela iklan, pindah
 otomatis diblokir browser. Situs juga cuma ngizinin iframe dari pemutar yang udah dicek, sisanya nggak bisa dimuat
 sama sekali. Server yang nolak jalan di sandbox nggak dipakai.
 
-Tes `client/src/noAds.test.ts` bakal gagal kalau ada kode yang masang player YouTube, skrip iklan, atau iframe
-tanpa sandbox.
+Tes `client/src/noAds.test.ts` bakal gagal kalau ada skrip iklan, iframe lain tanpa sandbox, atau player YouTube yang
+jalan tanpa persetujuan kamu.
 
 ## Jalanin di komputer sendiri
 
@@ -100,6 +102,7 @@ Semua diatur lewat `.env` (contohnya di `.env.example`).
 | `FREEASE_REGION` / `FREEASE_LANG` | Wilayah dan bahasa hasil YouTube (bawaan `ID` / `id`) |
 | `PORT` / `HOST` | Port dan alamat server (bawaan 8080, semua alamat) |
 | `POT_PROVIDER_URL` | Alamat penyedia PO Token, misalnya `http://127.0.0.1:4416` |
+| `RESOLVE_PER_HOUR` | Jatah permintaan lagu ke YouTube per jam buat seluruh server (bawaan 180) |
 | `YT_COOKIES_FILE` | Berkas cookies YouTube kalau server tetap diblokir |
 | `YTDLP_PATH` / `YTDLP_CONCURRENCY` | Lokasi yt-dlp dan jumlah proses yang boleh jalan bareng |
 | `FS_OTAKUDESU_URL` / `FS_ANICHIN_URL` | Alamat Otakudesu dan Anichin kalau domainnya pindah |
@@ -114,14 +117,16 @@ IP pusat data sering kena *"Sign in to confirm you're not a bot"*. Yang bisa dic
    layanan dinyalakan.
 2. **Cookies**. Ekspor cookies `youtube.com` dari browser pakai akun cadangan, simpan sebagai
    `data/cookies.txt`, isi `YT_COOKIES_FILE`, lalu nyalakan ulang.
-3. **Server di rumah**. PC, laptop, atau STB dengan IP rumahan, terus dibuka lewat Cloudflare Tunnel.
+3. **Nggak usah ngapa-ngapain**. Freease otomatis ngurangin permintaannya, nyari lagu yang sama di Audius, dan kalau
+   nggak ketemu nawarin pemutar resmi YouTube yang jalan di browser pendengarnya, jadi IP server nggak kepakai.
+4. **Server di rumah**. PC, laptop, atau STB dengan IP rumahan, terus dibuka lewat Cloudflare Tunnel.
 
 Beberapa sumber anime dan komik juga nolak IP pusat data. Sumber yang ada di Freease udah dicek jalan dari VPS.
 
 ## Data kamu
 
 Koleksi, playlist, riwayat, unduhan, posisi nonton, dan pengaturan semuanya disimpan di browser masing-masing,
-bukan di server. Server cuma nyimpan cache kecil di RAM yang kebuang sendiri. Mau pindah perangkat? Pakai
+bukan di server. Server cuma nyimpan cache kecil yang kebuang sendiri (alamat lagu di RAM, hasil nyari klip di folder `data`). Mau pindah perangkat? Pakai
 **Pengaturan, Cadangkan / Pulihkan**. Berkas cadangannya juga bisa dipulihkan di aplikasi Android.
 
 ## Tes

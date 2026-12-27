@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { RotateCw, SkipForward } from 'lucide-react';
-import { next, retryNow, usePlayer, type WaitWhy } from '../player/player';
+import { Play, RotateCw, SkipForward } from 'lucide-react';
+import { answerOfficial, next, retryNow, usePlayer, type WaitWhy } from '../player/player';
 
 const WHY: Record<WaitWhy, string> = {
+  ask: 'YouTube sedang menolak server',
   blocked: 'YouTube sedang membatasi server',
   busy: 'Server sedang ramai',
   network: 'Internet terputus',
@@ -20,6 +21,15 @@ export function WaitNotice() {
     return () => clearInterval(t);
   }, [waiting]);
   if (!waiting) return null;
+  if (waiting.why === 'ask') return (
+    <div className="wait-note ask" role="alertdialog" aria-label="Putar lewat YouTube">
+      <div className="txt"><b>{WHY.ask}</b><span>Putar lewat pemutar resmi YouTube? Memakai koneksimu sendiri, kadang ada iklan.</span></div>
+      <div className="acts">
+        <button className="btn sm" onClick={() => answerOfficial(false)}>Lewati saja</button>
+        <button className="btn sm primary" autoFocus onClick={() => answerOfficial(true)}><Play size={15} fill="currentColor" />Ya, putar</button>
+      </div>
+    </div>
+  );
   const left = Math.max(1, Math.ceil((waiting.until - Date.now()) / 1000));
   return (
     <div className="wait-note" role="status">

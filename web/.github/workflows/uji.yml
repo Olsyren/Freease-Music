@@ -1,0 +1,42 @@
+# Pemeriksaan tiap dorongan: tipe, tes klien, tes server, build, dan tes browser.
+name: Uji
+on:
+  push:
+    branches: ['**', '!foto/**']
+    paths-ignore: ['**.md']
+concurrency:
+  group: uji-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  cek:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: '*/package-lock.json' }
+      - run: npm ci --no-audit --no-fund & (cd ../server && npm ci --no-audit --no-fund) & wait
+        working-directory: client
+      - run: npx tsc --noEmit -p . && npx vitest run
+        working-directory: client
+      - run: npm test
+        working-directory: server
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { bagian: ['^Stream:', '^Tampilan:', '^(?!Stream:|Tampilan:)'] }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: '*/package-lock.json' }
+      - run: npm ci --no-audit --no-fund & (cd ../server && npm ci --no-audit --no-fund) & wait
+        working-directory: client
+      - run: npm run build
+        working-directory: client
+      - run: npm run e2e -- "${{ matrix.bagian }}"
+        working-directory: client
+        env: { CHROMIUM: google-chrome }

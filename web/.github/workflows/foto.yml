@@ -1,0 +1,36 @@
+# Foto layar untuk ditinjau + paket siap pasang: dorong ke cabang foto/<nama>. Hasilnya di rilis draf foto-<nomor>,
+# dihapus sesudah dipakai.
+name: Foto
+on:
+  push:
+    branches: ['foto/**']
+permissions:
+  contents: write
+jobs:
+  foto:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: '*/package-lock.json' }
+      - run: npm ci --no-audit --no-fund & (cd ../server && npm ci --no-audit --no-fund) & wait
+        working-directory: client
+      - run: npm run build
+        working-directory: client
+      # Paket siap pasang (sumber + client/dist) dari build yang sama dengan yang difoto.
+      - run: |
+          mkdir paket && git archive HEAD | tar x -C paket && cp -r client/dist paket/client/ && tar czf rilis.tar.gz -C paket . && rm -r paket
+          gh release create "foto-${{ github.run_number }}" rilis.tar.gz --draft --title "Foto layar ${{ github.run_number }}" --notes "Sementara, dari ${{ github.sha }}."
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - working-directory: client
+        env: { CHROMIUM: google-chrome }
+        run: |
+          jalan() { timeout 110 node e2e/foto.mjs ../foto "$@" || echo "terpotong: $*"; }
+          jalan musik kaca hp390,laptop & jalan stream piringan hp390,laptop & wait
+          jalan musik langit hp360,tab & jalan stream galaksi hp360,tv & jalan lain nusantara hp390,laptop & wait
+          jalan musik piringan miring,hp320 & jalan musik galaksi hp390,tv & jalan lain hening hp390,tab & wait
+          jalan musik nusantara hp390,laptop & jalan musik hening hp390,laptop & jalan stream langit hp390,tab & wait
+          ls ../foto | wc -l
+      - run: tar cf foto.tar -C foto . && gh release upload "foto-${{ github.run_number }}" foto.tar
+        env: { GH_TOKEN: '${{ github.token }}' }

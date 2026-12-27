@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-// Penjaga: Freease harus 100% tanpa iklan. Player YouTube resmi bisa menayangkan iklan, jadi tidak boleh dipakai;
-// begitu juga skrip jaringan iklan. Iframe hanya untuk pemutar cadangan dan wajib memakai sandbox SANDBOX.
+// Penjaga: Freease tanpa iklan. Player YouTube resmi bisa menayangkan iklan, jadi hanya boleh ada di OFFICIAL dan
+// hanya jalan sesudah pengguna setuju; skrip jaringan iklan tidak boleh sama sekali. Iframe hanya untuk pemutar cadangan dan wajib memakai sandbox SANDBOX.
+const OFFICIAL = 'src/player/resmi.ts';
 const FORBIDDEN = [
   /youtube(-nocookie)?\.com\/(embed|iframe_api|player_api)/i,
   // Iframe cuma boleh ber-sandbox yang mengunci pop-up, pengalihan halaman, unduhan, formulir & dialog.
@@ -24,11 +25,20 @@ function files(dir: string): string[] {
 }
 
 describe('100% tanpa iklan', () => {
-  it('tidak ada player YouTube resmi, iframe, atau skrip iklan', () => {
+  it('player YouTube resmi hanya dipakai kalau pengguna memilihnya', () => {
+    expect(readFileSync('src/lib/settings.ts', 'utf8')).toMatch(/ytPlayer: 'ask',/);
+    const p = readFileSync('src/player/player.ts', 'utf8');
+    expect(p).toMatch(/const own = ytPlayer === 'on' &&/);
+    const calls = p.split('\n').filter((l) => /startOfficial\(/.test(l) && !/^function/.test(l));
+    expect(calls).toHaveLength(2);
+    expect(calls.every((l) => /\bown\)/.test(l))).toBe(true);
+  });
+
+  it('tidak ada iframe lain atau skrip iklan', () => {
     const bad: string[] = [];
     for (const f of [...files('src'), 'index.html', 'vite.config.ts', ...files('../server/src')]) {
       readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
-        for (const re of FORBIDDEN) if (re.test(line)) bad.push(`${f}:${i + 1} ${line.trim().slice(0, 100)}`);
+        for (const re of FORBIDDEN) if (re.test(line) && !(f === OFFICIAL && re === FORBIDDEN[0])) bad.push(`${f}:${i + 1} ${line.trim().slice(0, 100)}`);
       });
     }
     expect(bad).toEqual([]);

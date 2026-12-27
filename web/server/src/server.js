@@ -4,8 +4,10 @@ import crypto from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as A from './audius.js';
 import * as Y from './youtube.js';
 import { diagnose, proxy, resolve, streamStatus } from './stream.js';
+import { moment } from './moment.js';
 import { lyrics } from './lyrics.js';
 import { captions } from './captions.js';
 import { translateLines } from './translate.js';
@@ -104,14 +106,14 @@ const wrap = (fn) => async (req, res) => {
     console.error(req.method, req.path, e.message);
     if (!res.headersSent) res.removeHeader('cache-control'); // galat jangan sampai disimpan browser
     if (!res.headersSent && e.retryAfter) res.setHeader('Retry-After', String(e.retryAfter));
-    if (!res.headersSent) res.status(e.status || (e.blocked ? 503 : 500)).json({ error: publicMessage(e), blocked: !!e.blocked, busy: !!e.busy, kind: e.kind, retryAfter: e.retryAfter });
+    if (!res.headersSent) res.status(e.status || (e.blocked ? 503 : 500)).json({ error: publicMessage(e), blocked: !!e.blocked, long: !!e.long, busy: !!e.busy, kind: e.kind, retryAfter: e.retryAfter });
     else res.destroy();
   }
 };
 
 /** Pesan mentah yt-dlp (alamat, jejak) tidak dikirim ke pengunjung. */
 function publicMessage(e) {
-  if (e.kind === 'gone') return 'Lagu ini sudah tidak tersedia di YouTube';
+  if (e.kind === 'gone') return 'Lagu ini sudah tidak tersedia';
   if (e.blocked) return 'YouTube sedang membatasi server ini untuk sementara';
   if (e.kind === 'error') return 'Lagu ini belum bisa diambil dari YouTube';
   return e.message;
@@ -123,25 +125,34 @@ const needId = (req) => {
   return req.params.id;
 };
 
+/** Keterangan lagu dari alamat permintaan, untuk mencari lagu yang sama di Audius kalau YouTube menolak. */
+const hintOf = (req) => {
+  const of = (k, n) => String(req.query[k] || '').slice(0, n);
+  const h = { title: of('t', 200), artist: of('a', 200), duration: Math.max(0, Number(req.query.d) || 0) };
+  return h.title && h.artist && h.duration ? h : null;
+};
+
 app.get('/api/search', wrap(async (req, res) => {
   const next = String(req.query.next || '');
   if (next) { res.setHeader('cache-control', 'private, max-age=600'); return Y.searchMore(next.slice(0, 40)); }
   const q = String(req.query.q || '').trim().slice(0, 200);
   if (!q) return { songs: [] };
   res.setHeader('cache-control', 'private, max-age=600');
+  if (req.query.type === 'audius') return { songs: await A.search(q), next: null };
+  if (req.query.type === 'audius-ramai') return { songs: await A.trending(), next: null };
   return Y.search(q, String(req.query.type || 'songs'));
 }));
 app.get('/api/suggest', wrap(async (req, res) => {
   res.setHeader('cache-control', 'private, max-age=3600');
   return Y.suggest(String(req.query.q || '').slice(0, 100), req.query.src === 'youtube' ? 'youtube' : 'music');
 }));
-app.get('/api/song/:id', wrap(async (req, res) => { res.setHeader('cache-control', 'private, max-age=600'); return Y.song(needId(req)); }));
-app.get('/api/related/:id', wrap(async (req, res) => { res.setHeader('cache-control', 'private, max-age=600'); return Y.related(needId(req), req.query.src === 'youtube' ? 'youtube' : 'music'); }));
+app.get('/api/song/:id', wrap(async (req, res) => { res.setHeader('cache-control', 'private, max-age=600'); return (A.isAudius(needId(req)) ? A : Y).song(req.params.id); }));
+app.get('/api/related/:id', wrap(async (req, res) => { res.setHeader('cache-control', 'private, max-age=600'); return A.isAudius(needId(req)) ? A.related(req.params.id) : Y.related(req.params.id, req.query.src === 'youtube' ? 'youtube' : 'music'); }));
 app.get('/api/artist/:id', wrap(async (req, res) => { res.setHeader('cache-control', 'private, max-age=1800'); return Y.artist(needId(req)); }));
 app.get('/api/playlist/:id', wrap(async (req, res) => { res.setHeader('cache-control', 'private, max-age=600'); return Y.playlist(needId(req)); }));
 app.get('/api/lyrics', wrap(async (req, res) => {
   const l = await lyrics({
-    id: ID.test(String(req.query.id || '')) ? String(req.query.id) : null,
+    id: ID.test(String(req.query.id || '')) && !A.isAudius(req.query.id) ? String(req.query.id) : null,
     title: String(req.query.title || '').slice(0, 200),
     artist: String(req.query.artist || '').slice(0, 200),
     duration: Number(req.query.duration) || 0,
@@ -165,14 +176,14 @@ app.get('/api/diagnose', wrap(ownerOnly(async () => {
 /** Cek cepat apakah server bisa mengambil audio lagu ini (dipakai klien untuk memilih mode putar). */
 app.get('/api/playable/:id', heavy, wrap(async (req) => {
   try {
-    await resolve(needId(req));
+    await resolve(needId(req), false, null, hintOf(req));
     return { ok: true };
   } catch (e) {
-    return { ok: false, blocked: !!e.blocked, busy: !!e.busy, gone: e.kind === 'gone', retryAfter: e.retryAfter, error: publicMessage(e) };
+    return { ok: false, blocked: !!e.blocked, long: !!e.long, busy: !!e.busy, gone: e.kind === 'gone', retryAfter: e.retryAfter, error: publicMessage(e) };
   }
 }));
 app.get('/api/stream/:id', streamSlot, wrap(async (req, res) => {
-  await proxy(needId(req), req, res, { kind: 'audio', quality: req.query.q === 'low' ? 'low' : 'high', m4a: req.query.f === 'm4a' });
+  await proxy(needId(req), req, res, { kind: 'audio', quality: req.query.q === 'low' ? 'low' : 'high', m4a: req.query.f === 'm4a', hint: hintOf(req) });
 }));
 const CODECS = ['av01', 'vp9', 'avc1'];
 const codecsOf = (q) => {
@@ -186,12 +197,21 @@ app.get('/api/video/:id', streamSlot, wrap(async (req, res) => {
 }));
 /** Info video: deskripsi, suka, subscriber, tanggal, bab, dan subtitle yang tersedia. */
 app.get('/api/videoinfo/:id', heavy, wrap(async (req, res) => {
-  const m = (await resolve(needId(req))).meta || {};
+  if (A.isAudius(needId(req))) return A.info(req.params.id);
+  const m = (await resolve(req.params.id)).meta || {};
   res.setHeader('cache-control', 'private, max-age=3600');
   return {
     description: m.description || '', likes: m.likes ?? null, subscribers: m.subscribers ?? null, uploadDate: m.uploadDate ?? null,
+    views: m.views ?? null, channel: m.channel ?? null, album: m.album ?? null, released: m.released ?? null,
     chapters: m.chapters || [], captions: (m.captions || []).map(({ lang, name, kind }) => ({ lang, name, kind })),
   };
+}));
+/** Potongan klip untuk latar layar pemutar + peta bagian yang paling sering diulang. */
+app.get('/api/moment/:id', heavy, wrap(async (req, res) => {
+  const of = (k, n) => String(req.query[k] || '').slice(0, n);
+  const r = await moment({ id: needId(req), title: of('title', 200), artist: of('artist', 200), duration: Math.max(0, Number(req.query.duration) || 0) });
+  res.setHeader('cache-control', 'private, max-age=86400');
+  return r;
 }));
 /** Subtitle: ?lang=id (Indonesia, diterjemahkan bila perlu) | orig | kode bahasa. */
 app.get('/api/captions/:id', heavy, wrap(async (req, res) => {

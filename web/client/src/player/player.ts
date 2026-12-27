@@ -5,12 +5,13 @@ import { api, ApiError, art } from '../lib/api';
 import * as db from '../lib/db';
 import { EQ_FREQS, useSettings } from '../lib/settings';
 import { toast } from '../lib/toast';
-import { isLocalFile, type Song } from '../lib/types';
+import { isAudius, isLocalFile, type Song } from '../lib/types';
 import { buildKaraoke, type KaraokeGraph } from './karaoke';
+import { officialPlayer } from './resmi';
 
 export type Repeat = 'off' | 'all' | 'one';
-// Tanpa player YouTube resmi sama sekali: semua diputar dari file mentah lewat server (100% tanpa iklan).
-export type Mode = 'stream' | 'file' | 'offline' | null;
+// official = pemutar resmi YouTube (lihat resmi.ts); selain itu semuanya berkas mentah tanpa iklan.
+export type Mode = 'stream' | 'file' | 'offline' | 'official' | null;
 
 export interface PlayerState {
   queue: Song[];
@@ -35,8 +36,8 @@ export interface PlayerState {
   /** Naik setiap kali sumber suara dipasang (sesudah loadSeq, begitu jenis sumbernya diketahui). */
   srcSeq: number;
 }
-/** blocked = YouTube membatasi server; busy = server ramai; network = internet putus; error = gangguan lain. */
-export type WaitWhy = 'blocked' | 'busy' | 'network' | 'error';
+/** ask = menunggu jawaban soal pemutar resmi; blocked = YouTube membatasi server; busy = server ramai; network = internet putus; error = gangguan lain. */
+export type WaitWhy = 'ask' | 'blocked' | 'busy' | 'network' | 'error';
 
 export const usePlayer = create<PlayerState>(() => ({
   queue: [],
@@ -234,6 +235,7 @@ async function loadCurrent(startAt = 0): Promise<void> {
   pendingSeek = startAt;
   flushListening();
   tracked = s;
+  official.stop();
   const ready = takeAhead(s);
   if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
   localVideo = false;
@@ -254,7 +256,24 @@ async function loadCurrent(startAt = 0): Promise<void> {
   if (dl) return startMedia(URL.createObjectURL(dl.blob), 'offline', true);
   // 4. Lewat server (file mentah dari YouTube, tanpa iklan)
   if (isLocalFile(s.id)) { toast('Berkas ini perlu dibuka lagi dari perangkat'); return next(true); }
-  startMedia(api.streamUrl(s.id, lowQuality()), 'stream', false);
+  startMedia(api.streamUrl(s, lowQuality()), 'stream', false);
+}
+
+const official = officialPlayer(media, videoHost, (msg) => failAndSkip(msg), () => toast('Ketuk videonya untuk mulai memutar'));
+/** Putar lewat pemutar resmi YouTube, di browser pengguna sendiri. */
+function startOfficial(s: Song) {
+  const at = position();
+  endWait();
+  recovering = false;
+  if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+  media.removeAttribute('src');
+  media.load();
+  media.dataset.song = s.id;
+  pendingSeek = 0;
+  official.start(s.id, at);
+  set({ mode: 'official', srcSeq: get().srcSeq + 1, buffering: true });
+  applySpeed();
+  applyVolume();
 }
 
 const isVideoFile = (f: File) => /^video\//.test(f.type) || /\.(mp4|mkv|mov|webm|3gp|m4v)$/i.test(f.name);
@@ -281,7 +300,7 @@ function startMedia(url: string, mode: Mode, isObject: boolean) {
 // ---------------------------------------------------------------- siapkan lagu berikutnya lebih dulu
 // Saat layar mati, jeda hening beberapa detik di antara dua lagu cukup bagi HP untuk menidurkan browser. Jadi
 // lagu berikutnya sudah diunduh ke memori sebelum yang sekarang habis.
-interface Ahead { id: string; low: boolean; ac: AbortController; blob: Blob | null; busy: boolean; fails: number; retryAt: number }
+interface Ahead { id: string; song: Song; low: boolean; ac: AbortController; blob: Blob | null; busy: boolean; fails: number; retryAt: number }
 let ahead: Ahead | null = null;
 let warmed = '';
 const AHEAD_MAX_SEC = 15 * 60;
@@ -310,7 +329,7 @@ function prepareAhead() {
   if (!n || isLocalFile(n.id) || n.id === currentSong()?.id) return;
   const t = media.currentTime, left = s.duration - t;
   // Sesudah 15 detik (lagunya memang didengarkan): server mulai mencari alamat lagu berikutnya.
-  if (warmed !== n.id && (t > 15 || left < 30)) { warmed = n.id; void api.playable(n.id).catch(() => {}); }
+  if (warmed !== n.id && (t > 15 || left < 30)) { warmed = n.id; void api.playable(n).catch(() => {}); }
   const end = media.buffered.length ? media.buffered.end(media.buffered.length - 1) : 0;
   const full = s.mode !== 'stream' || !!objectUrl || end >= s.duration - 2;
   // Di layar menunggu dekat akhir (lagu yang batal diputar tidak memboroskan kuota); di latar belakang secepatnya.
@@ -318,7 +337,7 @@ function prepareAhead() {
   if (n.duration > AHEAD_MAX_SEC || connection()?.saveData) return;
   const low = lowQuality();
   if (ahead && (ahead.id !== n.id || ahead.low !== low)) { ahead.ac.abort(); ahead = null; }
-  ahead ??= { id: n.id, low, ac: new AbortController(), blob: null, busy: false, fails: 0, retryAt: 0 };
+  ahead ??= { id: n.id, song: n, low, ac: new AbortController(), blob: null, busy: false, fails: 0, retryAt: 0 };
   if (ahead.blob || ahead.busy || ahead.fails >= 4 || Date.now() < ahead.retryAt) return;
   void fetchAhead(ahead);
 }
@@ -326,7 +345,7 @@ async function fetchAhead(a: Ahead) {
   a.busy = true;
   try {
     if (await db.getDownload(a.id).catch(() => undefined)) { a.fails = 99; return; } // sudah ada di perangkat
-    const r = await fetch(api.streamUrl(a.id, a.low), { signal: a.ac.signal });
+    const r = await fetch(api.streamUrl(a.song, a.low), { signal: a.ac.signal });
     if (!r.ok) throw new Error(String(r.status));
     if (Number(r.headers.get('content-length')) > AHEAD_MAX_BYTES) { a.ac.abort(); a.fails = 99; return; }
     a.blob = await r.blob();
@@ -387,27 +406,30 @@ function endWait() {
 }
 /**
  * Lagu yang memang tidak bisa diputar (dihapus YouTube, berkas rusak) → lewati. Berhenti setelah 5 kegagalan
- * beruntun. Pembatasan YouTube dan internet putus TIDAK lewat sini: semua lagu akan ikut gagal, jadi melompat
- * dari satu lagu ke lagu lain percuma dan malah memperpanjang pembatasannya (lihat recover).
+ * beruntun. Pembatasan sebentar dan internet putus TIDAK lewat sini: lagunya ditunggu (lihat recover). Pembatasan
+ * panjang lewat sini, karena lagu berikutnya mungkin ada di Audius; server tidak meminta ke YouTube selama itu.
  */
-function failAndSkip(msg: string) {
+function failAndSkip(msg: string, blocked = false) {
   failStreak++;
   endWait();
   recovering = false;
   set({ buffering: false });
   if (!get().playing) { toast(msg.replace(' — dilewati', '')); return; }
-  if (failStreak >= 5) {
+  // Selama YouTube menolak, yang bisa diputar mungkin agak jauh di antrean; memeriksanya tidak membebani YouTube.
+  if (failStreak >= (blocked ? 20 : 5)) {
     failStreak = 0;
     pause();
-    toast('Beberapa lagu berturut-turut tidak bisa diputar, jadi dihentikan dulu');
+    toast(blocked ? 'YouTube sedang menolak server. Coba lagi nanti, atau cari lagu di Audius' : 'Beberapa lagu berturut-turut tidak bisa diputar, jadi dihentikan dulu');
     return;
   }
-  toast(msg);
+  if (!blocked || failStreak === 1) toast(msg);
   const token = loadToken;
   // Pengguna keburu memilih lagu lain atau menjeda → jangan dilewati.
-  setTimeout(() => { if (token === loadToken && get().playing) void next(true); }, 1200);
+  setTimeout(() => { if (token === loadToken && get().playing) void next(true); }, blocked ? 300 : 1200);
 }
 
+/** Pembatasan YouTube yang lebih lama dari ini (detik) tidak ditunggu di lagu yang sama. */
+const LONG_BLOCK = 60;
 /** Tanya server kenapa lagunya gagal, lalu: lanjut dari posisi yang sama, tunggu dan coba lagi, atau lewati. */
 async function recover() {
   const s = currentSong();
@@ -416,17 +438,23 @@ async function recover() {
   recovering = true;
   endWait();
   set({ buffering: true });
-  type Answer = { ok: boolean; gone?: boolean; blocked?: boolean; busy?: boolean; retryAfter?: number };
-  const r = await api.playable(s.id).catch((e): Answer & { why?: WaitWhy } => {
+  type Answer = { ok: boolean; gone?: boolean; blocked?: boolean; long?: boolean; busy?: boolean; retryAfter?: number };
+  const r = await api.playable(s).catch((e): Answer & { why?: WaitWhy } => {
     if (e instanceof ApiError) return { ok: false, busy: e.status === 429 || e.status === 503, retryAfter: 5 };
     return { ok: false, why: 'network' };
   }) as Answer & { why?: WaitWhy };
   if (token !== loadToken || !recovering) return;
   if (r.gone) return failAndSkip('Lagu ini sudah tidak ada di YouTube — dilewati');
+  const { ytPlayer } = useSettings.getState();
+  const own = ytPlayer === 'on' && get().playing && !isAudius(s.id);
+  if (r.blocked && own) return startOfficial(s);
+  if (r.blocked && ytPlayer === 'ask' && get().playing && !isAudius(s.id)) { set({ buffering: false, waiting: { why: 'ask', until: 0 } }); return; }
+  if (r.blocked && (r.long || (r.retryAfter ?? 0) > LONG_BLOCK)) return failAndSkip('YouTube sedang menolak lagu ini, dicarikan yang bisa diputar', true);
   tries++;
   const why: WaitWhy = r.why ?? (r.blocked ? 'blocked' : r.busy ? 'busy' : 'error');
   if (why === 'error') bad++;
   if (r.ok && bad === 1) return reload();
+  if (bad > 2 && own) return startOfficial(s);
   if (bad > 2) return failAndSkip('Lagu ini tidak bisa diputar — dilewati');
   if (!get().playing) { recovering = false; set({ buffering: false }); return; }
   if (tries > 25) { recovering = false; pause(); toast('Lagunya belum bisa diambil. Coba putar lagi nanti'); return; }
@@ -445,10 +473,16 @@ function reload() {
     // Salinan di memori ternyata rusak → minta langsung ke server.
     URL.revokeObjectURL(objectUrl);
     objectUrl = null;
-    media.src = api.streamUrl(s.id, lowQuality());
+    media.src = api.streamUrl(s, lowQuality());
   } else media.load();
   applySpeed();
   if (get().playing) resume();
+}
+/** Jawaban pengguna: boleh memakai pemutar resmi YouTube atau tidak. */
+export function answerOfficial(yes: boolean) {
+  useSettings.getState().set({ ytPlayer: yes ? 'on' : 'off' });
+  toast('Bisa diubah di Pengaturan');
+  retryNow();
 }
 /** Tombol "Coba sekarang", internet tersambung lagi, atau aplikasinya dibuka lagi. */
 export function retryNow() {
@@ -525,7 +559,8 @@ export function resume() {
   ctx?.resume();
   // Hanya larangan autoplay yang berarti "tidak jadi putar"; lagu yang gagal dimuat diurus peristiwa error.
   if (soft && useSettings.getState().fadePlayPause && !document.hidden) { ramp = 0; applyVolume(); }
-  media.play().then(() => rampTo(1), (e) => { ramp = 1; applyVolume(); if (e.name === 'NotAllowedError') set({ playing: false }); });
+  // Dijeda sebelum putarannya sempat mulai: jangan dinaikkan lagi, nanti jedanya batal tanpa kelihatan.
+  media.play().then(() => { if (!pausing) rampTo(1); }, (e) => { ramp = 1; applyVolume(); if (e.name === 'NotAllowedError') set({ playing: false }); });
 }
 export function pause() {
   set({ playing: false });
@@ -565,6 +600,18 @@ export function addToQueue(songs: Song[]) {
   const s = get();
   if (s.index < 0) return play(songs);
   set({ queue: [...s.queue, ...songs] });
+}
+/**
+ * Taruh `song` tepat sesudah yang diputar (atau sesudah `after`, kalau itu masih menunggu), atau di ujung antrean.
+ * Yang sudah menunggu dipindah ke sana, bukan digandakan.
+ */
+export function enqueue(song: Song, spot: 'next' | 'last', after?: string) {
+  const s = get();
+  if (s.index < 0) return play([song]);
+  const q = s.queue.filter((x, i) => i <= s.index || x.id !== song.id);
+  const k = spot === 'last' ? q.length - 1 : q.findIndex((x, i) => i > s.index && x.id === after);
+  q.splice((k < 0 ? s.index : k) + 1, 0, song);
+  set({ queue: q });
 }
 export function removeAt(i: number) {
   const s = get();
@@ -842,7 +889,7 @@ export async function download(song: Song): Promise<boolean> {
   if (isLocalFile(song.id)) return false;
   if (useSettings.getState().downloadWifiOnly && onCellular()) { toast('Unduhan ditahan: sedang memakai kuota seluler (bisa diubah di Pengaturan)'); return false; }
   try {
-    const r = await fetch(api.streamUrl(song.id));
+    const r = await fetch(api.streamUrl(song));
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Gagal (${r.status})`);
     const blob = await r.blob();
     void navigator.storage?.persist?.().catch(() => {}); // supaya browser tidak membuang unduhan saat memori penuh
